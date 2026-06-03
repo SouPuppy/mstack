@@ -8,6 +8,7 @@ Responsibilities:
 - Provide portal regions to other servers.
 - Keep basic lobby permissions and protections.
 - Avoid storing backend gameplay configuration.
+- Keep only the overworld enabled. Nether and End stay disabled for lobby.
 
 Players should return here from any server with `/lobby`.
 

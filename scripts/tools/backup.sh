@@ -34,11 +34,17 @@ if service_is_running "$server"; then
   rcon "$server" save-off >/dev/null || die "rcon save-off failed for $server"
   rcon_locked=1
   rcon "$server" save-all flush >/dev/null || die "rcon save-all flush failed for $server"
+  compose exec -T "$server" chown -R "$(id -u):$(id -g)" /data >/dev/null \
+    || die "failed to normalize runtime ownership for $server"
 else
   warn "$server is not running; creating an offline filesystem backup"
 fi
 
-tar -C "$PROJECT_ROOT/runtime/data" -czf "$tmp_target" "$server"
+tar \
+  --exclude="$server/plugins/spark/tmp-client" \
+  -C "$PROJECT_ROOT/runtime/data" \
+  -czf "$tmp_target" \
+  "$server"
 mv "$tmp_target" "$target"
 printf "%s\n" "$target" | write_file_if_changed "$latest_file"
 

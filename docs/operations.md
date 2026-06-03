@@ -172,6 +172,28 @@ docker compose logs -f survival
 ./scripts/tools/backup.sh featured
 ```
 
+Run a lobby backup after changing the lobby island, portal frames, labels, or
+spawn behavior:
+
+```bash
+./scripts/tools/backup.sh lobby
+```
+
+Backups normalize runtime file ownership before archiving, because Paper writes
+world data as root inside the container.
+
+## Lobby Portals
+
+Rebuild lobby portal blocks and labels from the YAML definitions in
+`servers/lobby/config/plugins/AdvancedPortals/portals/`:
+
+```bash
+./scripts/tools/lobby-portals.sh
+```
+
+The script is data-driven. To add or move a portal, update the portal YAML,
+then rerun the script.
+
 ## Restore
 
 Restore a server from a backup:

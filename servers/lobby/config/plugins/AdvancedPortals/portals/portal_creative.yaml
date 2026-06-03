@@ -1,0 +1,19 @@
+args:
+  bungee:
+  - creative
+  message:
+  - '&bSending you to Creative'
+  name:
+  - portal_creative
+  triggerblock:
+  - NETHER_PORTAL
+maxLoc:
+  posX: 8
+  posY: 67
+  posZ: -12
+  worldName: world
+minLoc:
+  posX: 6
+  posY: 65
+  posZ: -12
+  worldName: world

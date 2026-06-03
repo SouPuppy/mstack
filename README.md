@@ -77,6 +77,7 @@ Velocity
   docs/
     architecture.md
     operations.md
+    persistence.md
     lobby-portals.md
     featured-worlds.md
 ```
@@ -255,4 +256,6 @@ To migrate to another machine:
 - Do not commit `runtime/data`.
 - Do not commit `.jar` files under `artifacts`.
 - Do not store backups inside `/srv/minecraft`.
+- Keep fixed gameplay configuration in `servers/`; keep live maps in backups.
+- Treat the lobby map as persistent hub state and back it up after layout changes.
 - Keep `featured` as the rotating slot. Do not create a new Velocity server name for every temporary game mode.

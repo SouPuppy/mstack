@@ -1,0 +1,19 @@
+args:
+  bungee:
+  - featured
+  message:
+  - '&6Sending you to Featured'
+  name:
+  - portal_featured
+  triggerblock:
+  - NETHER_PORTAL
+maxLoc:
+  posX: 8
+  posY: 67
+  posZ: 12
+  worldName: world
+minLoc:
+  posX: 6
+  posY: 65
+  posZ: 12
+  worldName: world

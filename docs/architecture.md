@@ -12,7 +12,7 @@ The Docker image is intentionally small and local. It only provides Java and a g
 | `lobby` | Paper | Sky-island portal lobby |
 | `survival` | Fabric | Technical survival server |
 | `mirror` | Fabric | Test mirror restored from survival backups |
-| `creative` | Paper | Creative building, redstone, and WorldEdit |
+| `creative` | Paper | Creative building, redstone, WorldEdit, and void overworld/nether/end |
 | `featured` | Paper/Folia | Rotating limited-time gameplay slot |
 
 ## Boundaries
@@ -65,3 +65,7 @@ artifacts/<name>       -> runtime/data/<name>
 Files ending in `.template` are rendered by `./scripts/ops/sync.sh`.
 
 This keeps secrets out of Git while still keeping the server layout reproducible.
+
+Worlds, player data, and plugin database files remain live state in
+`runtime/data/<name>` and are persisted through backups. See
+`docs/persistence.md` for the storage policy, including the lobby map exception.

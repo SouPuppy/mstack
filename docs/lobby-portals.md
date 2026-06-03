@@ -1,8 +1,14 @@
 # Lobby Portals
 
-The lobby is a small Paper server that should contain a hand-built sky island.
+The lobby is a small Paper server that contains the central sky-island hub.
 
-The intended first version has four portal regions:
+Portal definitions are stored as AdvancedPortals YAML:
+
+```text
+servers/lobby/config/plugins/AdvancedPortals/portals/*.yaml
+```
+
+The current layout has four portal regions:
 
 | Portal | Target | Player label |
 | --- | --- | --- |
@@ -14,10 +20,16 @@ The intended first version has four portal regions:
 Portal behavior:
 
 - Enter the portal region.
-- Wait 2 to 3 seconds.
-- Leave the region to cancel.
-- Transfer to the target server if it is online.
-- Show a maintenance message if the target is offline.
+- Trigger on `NETHER_PORTAL` blocks.
+- Transfer to the configured Velocity backend through `bungee:<server>`.
+- Show the configured AdvancedPortals message.
+- Fail at Velocity if the target server is offline.
+
+Rebuild physical portal frames and labels from the YAML definitions:
+
+```bash
+./scripts/tools/lobby-portals.sh
+```
 
 The return path is handled by Velocity:
 

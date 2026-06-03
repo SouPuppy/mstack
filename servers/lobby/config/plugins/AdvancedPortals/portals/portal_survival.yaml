@@ -1,0 +1,19 @@
+args:
+  bungee:
+  - survival
+  message:
+  - '&aSending you to Survival'
+  name:
+  - portal_survival
+  triggerblock:
+  - NETHER_PORTAL
+maxLoc:
+  posX: -6
+  posY: 67
+  posZ: -12
+  worldName: world
+minLoc:
+  posX: -8
+  posY: 65
+  posZ: -12
+  worldName: world

@@ -1,0 +1,10 @@
+{
+  "criteria": {
+    "enter_lobby": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "rewards": {
+    "function": "lobby_center_spawn:on_enter"
+  }
+}
