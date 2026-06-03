@@ -12,4 +12,4 @@ allow-flight=true
 motd=Survival Mirror
 view-distance=10
 simulation-distance=8
-white-list=true
+white-list=false

@@ -2,6 +2,6 @@
 
 luckperms
 minimotd
+advanced-portals
 
-# Portal switching still needs a confirmed Paper plugin source.
-# Put manual portal plugin jars in artifacts/lobby/plugins/.
+# Portal switching uses Advanced Portals bungee tags through Velocity.

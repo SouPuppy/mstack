@@ -12,4 +12,4 @@ allow-flight=true
 motd=Featured World
 view-distance=10
 simulation-distance=6
-white-list=true
+white-list=false

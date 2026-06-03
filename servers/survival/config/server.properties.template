@@ -12,4 +12,4 @@ allow-flight=true
 motd=Technical Survival
 view-distance=12
 simulation-distance=10
-white-list=true
+white-list=false
