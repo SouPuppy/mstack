@@ -9,7 +9,7 @@ source "$SCRIPT_DIR/../_lib/common.sh"
 load_env
 
 echo "bootstrap: fetch artifacts"
-"$PROJECT_ROOT/scripts/tools/fetch-artifacts.sh" "$@"
+"$PROJECT_ROOT/scripts/tools/fetch.sh" "$@"
 
 echo
 echo "bootstrap: build local Java runner image"

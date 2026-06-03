@@ -23,7 +23,7 @@ Disable color when writing output to logs:
 
 Daily operations are designed to be safe to repeat:
 
-- `scripts/tools/fetch-artifacts.sh` skips matching local artifacts and only downloads missing or changed files.
+- `scripts/tools/fetch.sh` skips matching local artifacts and only downloads missing or changed files.
 - `scripts/ops/sync.sh all` copies changed files only, keeps generated config directories, and removes stale top-level plugin/mod jars only after replacement jars are copied successfully.
 - `scripts/ops/build.sh` and `scripts/ops/up.sh` can be rerun to converge the Compose stack.
 - `scripts/ops/down.sh` can be rerun when the stack is already stopped.
@@ -67,19 +67,31 @@ artifacts/featured/plugins/
 Fetch the default artifact set:
 
 ```bash
-./scripts/tools/fetch-artifacts.sh
+./scripts/tools/fetch.sh
 ```
 
 Preview the artifact plan without downloading:
 
 ```bash
-./scripts/tools/fetch-artifacts.sh --plan-only
+./scripts/tools/fetch.sh --plan-only
 ```
 
 Increase or reduce parallel downloads:
 
 ```bash
-./scripts/tools/fetch-artifacts.sh --workers 6
+./scripts/tools/fetch.sh --workers 6
+```
+
+Increase metadata resolve parallelism separately:
+
+```bash
+./scripts/tools/fetch.sh --metadata-workers 12
+```
+
+Show skipped download entries too:
+
+```bash
+./scripts/tools/fetch.sh --verbose
 ```
 
 Apply artifacts and config into runtime directories:

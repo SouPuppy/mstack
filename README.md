@@ -68,7 +68,7 @@ Velocity
     utils/
       diagnose.sh
     tools/
-      fetch-artifacts.sh
+      fetch.sh
       backup.sh
       restore.sh
       mirror.sh
@@ -120,7 +120,7 @@ artifacts/creative/server.jar
 Or fetch the default artifacts:
 
 ```bash
-./scripts/tools/fetch-artifacts.sh
+./scripts/tools/fetch.sh
 ./scripts/ops/sync.sh all
 ```
 

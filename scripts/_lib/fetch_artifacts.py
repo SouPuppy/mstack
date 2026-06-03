@@ -15,16 +15,21 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / "artifacts"
 MC_VERSION = os.environ.get("MC_VERSION", "1.21.1")
 
-UA = "minecraft-stack-artifact-fetcher/2.0"
+UA = "minecraft-stack-artifact-fetcher/3.0"
 CHUNK_SIZE = 1024 * 1024
 PROGRESS_INTERVAL_SECONDS = 2.0
 RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
+
+SERVERS = ["velocity", "lobby", "survival", "mirror", "creative", "featured"]
+SERVER_ORDER = {server: index for index, server in enumerate(SERVERS)}
+CATEGORY_ORDER = {"server": 0, "mods": 1, "plugins": 2}
 
 DEFAULT_FABRIC_MODS = [
     "fabric-api",
@@ -45,17 +50,53 @@ DEFAULT_CREATIVE_PLUGINS = [
 ]
 
 PRINT_LOCK = threading.Lock()
+JSON_CACHE: dict[str, object] = {}
+JSON_CACHE_LOCK = threading.Lock()
+PAPER_CACHE: dict[tuple[str, str | None], tuple[str, int, str]] = {}
+PAPER_CACHE_LOCK = threading.Lock()
+FABRIC_CACHE: tuple[str, str, str] | None = None
+FABRIC_CACHE_LOCK = threading.Lock()
 
 
 @dataclass
 class DownloadTask:
-    label: str
+    server: str
+    category: str
+    name: str
+    version: str
     url: str
     dest: Path
     group: str | None = None
     size: int | None = None
     index: int = 0
     total: int = 0
+
+    @property
+    def label(self) -> str:
+        if self.version:
+            return f"{self.server} {self.category}: {self.name} {self.version}"
+        return f"{self.server} {self.category}: {self.name}"
+
+
+@dataclass
+class ResolveJob:
+    server: str
+    category: str
+    name: str
+    fn: Callable[[], list[DownloadTask]]
+
+    @property
+    def label(self) -> str:
+        return f"{self.server}/{self.category}/{self.name}"
+
+
+@dataclass
+class ResolveResult:
+    job: ResolveJob
+    tasks: list[DownloadTask]
+    status: str
+    message: str = ""
+    elapsed: float = 0.0
 
 
 @dataclass
@@ -156,7 +197,16 @@ def request_bytes(url: str, *, timeout: int, retries: int) -> bytes:
 
 
 def get_json(url: str, *, timeout: int, retries: int):
-    return json.loads(request_bytes(url, timeout=timeout, retries=retries).decode("utf-8"))
+    with JSON_CACHE_LOCK:
+        if url in JSON_CACHE:
+            return JSON_CACHE[url]
+
+    data = json.loads(request_bytes(url, timeout=timeout, retries=retries).decode("utf-8"))
+
+    with JSON_CACHE_LOCK:
+        JSON_CACHE[url] = data
+
+    return data
 
 
 def head_size(url: str, *, timeout: int) -> int | None:
@@ -212,32 +262,44 @@ def latest_papermc_build(
     timeout: int,
     retries: int,
 ) -> tuple[str, int, str]:
+    cache_key = (project, version)
+    with PAPER_CACHE_LOCK:
+        cached = PAPER_CACHE.get(cache_key)
+    if cached:
+        return cached
+
     project_data = get_json(f"https://api.papermc.io/v2/projects/{project}", timeout=timeout, retries=retries)
     versions = project_data["versions"]
 
-    if version is None:
+    resolved_version = version
+    if resolved_version is None:
         stable = [item for item in versions if "SNAPSHOT" not in item]
-        version = (stable or versions)[-1]
+        resolved_version = (stable or versions)[-1]
 
     version_data = get_json(
-        f"https://api.papermc.io/v2/projects/{project}/versions/{version}",
+        f"https://api.papermc.io/v2/projects/{project}/versions/{resolved_version}",
         timeout=timeout,
         retries=retries,
     )
     build = version_data["builds"][-1]
 
     build_data = get_json(
-        f"https://api.papermc.io/v2/projects/{project}/versions/{version}/builds/{build}",
+        f"https://api.papermc.io/v2/projects/{project}/versions/{resolved_version}/builds/{build}",
         timeout=timeout,
         retries=retries,
     )
     filename = build_data["downloads"]["application"]["name"]
-    return version, build, filename
+    result = (resolved_version, build, filename)
+
+    with PAPER_CACHE_LOCK:
+        PAPER_CACHE[cache_key] = result
+
+    return result
 
 
-def papermc_task(
+def paper_server_task(
+    server: str,
     project: str,
-    label: str,
     dest: Path,
     version: str | None,
     *,
@@ -255,7 +317,10 @@ def papermc_task(
         f"/builds/{build}/downloads/{filename}"
     )
     return DownloadTask(
-        label=f"{label}: {project} {resolved_version} build {build}",
+        server=server,
+        category="server",
+        name=project,
+        version=f"{resolved_version} build {build}",
         url=url,
         dest=dest,
     )
@@ -266,6 +331,12 @@ def latest_fabric_server(
     timeout: int,
     retries: int,
 ) -> tuple[str, str, str]:
+    global FABRIC_CACHE
+
+    with FABRIC_CACHE_LOCK:
+        if FABRIC_CACHE is not None:
+            return FABRIC_CACHE
+
     loaders = get_json(
         f"https://meta.fabricmc.net/v2/versions/loader/{MC_VERSION}",
         timeout=timeout,
@@ -281,7 +352,29 @@ def latest_fabric_server(
         installer = installers[0]["version"]
 
     url = f"https://meta.fabricmc.net/v2/versions/loader/{MC_VERSION}/{loader}/{installer}/server/jar"
-    return url, loader, installer
+    result = (url, loader, installer)
+
+    with FABRIC_CACHE_LOCK:
+        FABRIC_CACHE = result
+
+    return result
+
+
+def fabric_server_task(
+    server: str,
+    *,
+    timeout: int,
+    retries: int,
+) -> DownloadTask:
+    url, loader, installer = latest_fabric_server(timeout=timeout, retries=retries)
+    return DownloadTask(
+        server=server,
+        category="server",
+        name="fabric",
+        version=f"loader {loader} installer {installer}",
+        url=url,
+        dest=ARTIFACTS / server / "server.jar",
+    )
 
 
 def modrinth_versions(slug: str, loaders: list[str], game_version: str, *, timeout: int, retries: int):
@@ -324,84 +417,85 @@ def choose_modrinth_file(
 
 def modrinth_task(
     server: str,
-    kind: str,
+    category: str,
     slug: str,
     dest_dir: Path,
     loaders: list[str],
     *,
     timeout: int,
     retries: int,
-) -> DownloadTask | None:
-    try:
-        version, filename, url, size = choose_modrinth_file(
-            slug,
-            loaders,
-            MC_VERSION,
-            timeout=timeout,
-            retries=retries,
-        )
-    except RuntimeError as exc:
-        warn(f"skipping {server} {kind} project {slug}: {exc}")
-        return None
-
+) -> DownloadTask:
+    version, filename, url, size = choose_modrinth_file(
+        slug,
+        loaders,
+        MC_VERSION,
+        timeout=timeout,
+        retries=retries,
+    )
     return DownloadTask(
-        label=f"{server} {kind}: {slug} {version}",
+        server=server,
+        category=category,
+        name=slug,
+        version=version,
         url=url,
         dest=dest_dir / filename,
-        group=f"{server}/{kind}",
+        group=f"{server}/{category}",
         size=size,
     )
 
 
-def build_plan(args: argparse.Namespace) -> tuple[list[DownloadTask], dict[str, set[Path]]]:
-    tasks: list[DownloadTask] = []
+def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set[Path]]]:
+    jobs: list[ResolveJob] = []
     cleanup_groups: dict[str, set[Path]] = {}
 
-    log(f"resolving artifacts for Minecraft {MC_VERSION}")
+    def add_job(server: str, category: str, name: str, fn: Callable[[], DownloadTask]) -> None:
+        jobs.append(ResolveJob(server=server, category=category, name=name, fn=lambda: [fn()]))
 
-    log("  resolve velocity server jar")
-    tasks.append(
-        papermc_task(
+    add_job(
+        "velocity",
+        "server",
+        "velocity",
+        lambda: paper_server_task(
             "velocity",
-            "velocity server",
+            "velocity",
             ARTIFACTS / "velocity" / "server.jar",
             os.environ.get("VELOCITY_VERSION") or None,
             timeout=args.timeout,
             retries=args.retries,
-        )
+        ),
     )
-    log("  resolve lobby Paper server jar")
-    tasks.append(
-        papermc_task(
+    add_job(
+        "lobby",
+        "server",
+        "paper",
+        lambda: paper_server_task(
+            "lobby",
             "paper",
-            "lobby server",
             ARTIFACTS / "lobby" / "server.jar",
             MC_VERSION,
             timeout=args.timeout,
             retries=args.retries,
-        )
+        ),
     )
-    log("  resolve creative Paper server jar")
-    tasks.append(
-        papermc_task(
+    add_job(
+        "creative",
+        "server",
+        "paper",
+        lambda: paper_server_task(
+            "creative",
             "paper",
-            "creative server",
             ARTIFACTS / "creative" / "server.jar",
             MC_VERSION,
             timeout=args.timeout,
             retries=args.retries,
-        )
+        ),
     )
-
-    log("  resolve Fabric server launcher")
-    fabric_url, loader, installer = latest_fabric_server(timeout=args.timeout, retries=args.retries)
     for server in ("survival", "mirror"):
-        tasks.append(
-            DownloadTask(
-                label=f"{server} server: fabric loader {loader} installer {installer}",
-                url=fabric_url,
-                dest=ARTIFACTS / server / "server.jar",
-            )
+        add_job(
+            server,
+            "server",
+            "fabric",
+            lambda server=server: fabric_server_task(server, timeout=args.timeout, retries=args.retries),
         )
 
     server_mods = {
@@ -413,19 +507,20 @@ def build_plan(args: argparse.Namespace) -> tuple[list[DownloadTask], dict[str, 
         cleanup_groups[group] = set()
         dest_dir = ARTIFACTS / server / "mods"
         for slug in slugs:
-            log(f"  resolve {server} mod {slug}")
-            task = modrinth_task(
+            add_job(
                 server,
                 "mods",
                 slug,
-                dest_dir,
-                ["fabric"],
-                timeout=args.timeout,
-                retries=args.retries,
+                lambda server=server, slug=slug, dest_dir=dest_dir: modrinth_task(
+                    server,
+                    "mods",
+                    slug,
+                    dest_dir,
+                    ["fabric"],
+                    timeout=args.timeout,
+                    retries=args.retries,
+                ),
             )
-            if task:
-                tasks.append(task)
-                cleanup_groups[group].add(task.dest)
 
     server_plugins = {
         "lobby": configured_projects("lobby", "plugins", DEFAULT_LOBBY_PLUGINS),
@@ -439,23 +534,96 @@ def build_plan(args: argparse.Namespace) -> tuple[list[DownloadTask], dict[str, 
         cleanup_groups[group] = set()
         dest_dir = ARTIFACTS / server / "plugins"
         for slug in slugs:
-            log(f"  resolve {server} plugin {slug}")
-            task = modrinth_task(
+            add_job(
                 server,
                 "plugins",
                 slug,
-                dest_dir,
-                ["paper"],
-                timeout=args.timeout,
-                retries=args.retries,
+                lambda server=server, slug=slug, dest_dir=dest_dir: modrinth_task(
+                    server,
+                    "plugins",
+                    slug,
+                    dest_dir,
+                    ["paper"],
+                    timeout=args.timeout,
+                    retries=args.retries,
+                ),
             )
-            if task:
-                tasks.append(task)
-                cleanup_groups[group].add(task.dest)
 
+    return jobs, cleanup_groups
+
+
+def task_sort_key(task: DownloadTask) -> tuple[int, int, str, str]:
+    return (
+        SERVER_ORDER.get(task.server, 99),
+        CATEGORY_ORDER.get(task.category, 99),
+        task.category,
+        task.name,
+    )
+
+
+def resolve_one(job: ResolveJob) -> ResolveResult:
+    start = time.monotonic()
+    try:
+        return ResolveResult(
+            job=job,
+            tasks=job.fn(),
+            status="ok",
+            elapsed=time.monotonic() - start,
+        )
+    except RuntimeError as exc:
+        return ResolveResult(
+            job=job,
+            tasks=[],
+            status="skipped",
+            message=str(exc),
+            elapsed=time.monotonic() - start,
+        )
+    except Exception as exc:
+        return ResolveResult(
+            job=job,
+            tasks=[],
+            status="failed",
+            message=str(exc),
+            elapsed=time.monotonic() - start,
+        )
+
+
+def resolve_plan(args: argparse.Namespace) -> tuple[list[DownloadTask], dict[str, set[Path]]]:
+    jobs, cleanup_groups = make_jobs(args)
+    workers = min(max(1, args.metadata_workers), len(jobs))
+
+    log("Resolve")
+    log(f"  Minecraft {MC_VERSION}; {len(jobs)} metadata jobs; {workers} workers")
+
+    tasks: list[DownloadTask] = []
+    failed: list[ResolveResult] = []
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        future_map = {pool.submit(resolve_one, job): job for job in jobs}
+        done = 0
+        total = len(jobs)
+        for future in concurrent.futures.as_completed(future_map):
+            result = future.result()
+            done += 1
+
+            if result.status == "ok":
+                tasks.extend(result.tasks)
+                log(f"  [{done:02d}/{total:02d}] ok   {result.job.label} ({format_duration(result.elapsed)})")
+            elif result.status == "skipped":
+                warn(f"[{done:02d}/{total:02d}] skip {result.job.label}: {result.message}")
+            else:
+                failed.append(result)
+                warn(f"[{done:02d}/{total:02d}] fail {result.job.label}: {result.message}")
+
+    if failed:
+        raise RuntimeError(f"metadata resolve failed for {len(failed)} job(s)")
+
+    tasks.sort(key=task_sort_key)
     for index, task in enumerate(tasks, start=1):
         task.index = index
         task.total = len(tasks)
+        if task.group:
+            cleanup_groups.setdefault(task.group, set()).add(task.dest)
 
     return tasks, cleanup_groups
 
@@ -465,15 +633,21 @@ def fill_missing_sizes(tasks: list[DownloadTask], *, workers: int, timeout: int)
     if not pending:
         return
 
+    log("")
+    log(f"Size checks: {len(pending)} unknown file(s); {min(workers, len(pending))} workers")
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(pending))) as pool:
         future_map = {
             pool.submit(head_size, task.url, timeout=timeout): task
             for task in pending
         }
+        done = 0
         for future in concurrent.futures.as_completed(future_map):
             task = future_map[future]
+            done += 1
             try:
                 task.size = future.result()
+                log(f"  [{done:02d}/{len(pending):02d}] {task.server}/{task.category}/{task.name}: {format_bytes(task.size)}")
             except Exception as exc:
                 warn(f"size check skipped for {task.label}: {exc}")
 
@@ -486,6 +660,13 @@ def existing_file_matches(task: DownloadTask) -> bool:
     return task.dest.stat().st_size == task.size
 
 
+def server_groups(tasks: list[DownloadTask]) -> dict[str, list[DownloadTask]]:
+    grouped = {server: [] for server in SERVERS}
+    for task in tasks:
+        grouped.setdefault(task.server, []).append(task)
+    return grouped
+
+
 def print_plan(tasks: list[DownloadTask], *, workers: int, force: bool) -> None:
     known_total = sum(task.size or 0 for task in tasks)
     known_count = sum(1 for task in tasks if task.size is not None)
@@ -493,24 +674,27 @@ def print_plan(tasks: list[DownloadTask], *, workers: int, force: bool) -> None:
     fetch_count = len(tasks) if force else len(tasks) - existing_count
 
     log("")
-    log("artifact download plan")
-    log(f"  minecraft version: {MC_VERSION}")
+    log("Plan")
     log(f"  files: {len(tasks)} total, {fetch_count} to fetch, {existing_count} already present")
-    log(f"  workers: {workers}")
-    if known_count:
-        log(f"  known size: {format_bytes(known_total)} across {known_count}/{len(tasks)} files")
-    else:
-        log("  known size: unknown")
-    log("")
+    log(f"  download workers: {workers}")
+    log(f"  known size: {format_bytes(known_total)} across {known_count}/{len(tasks)} files")
 
-    for task in tasks:
-        action = "fetch"
-        if not force and existing_file_matches(task):
-            action = "skip "
-        log(
-            f"  [{task.index:02d}/{task.total:02d}] {action} "
-            f"{task.label} -> {relative(task.dest)} ({format_bytes(task.size)})"
-        )
+    for server, items in server_groups(tasks).items():
+        if not items:
+            continue
+        server_fetch = sum(1 for task in items if force or not existing_file_matches(task))
+        server_skip = len(items) - server_fetch
+        server_size = sum(task.size or 0 for task in items)
+        log("")
+        log(f"  {server}: {len(items)} file(s), {server_fetch} fetch, {server_skip} skip, {format_bytes(server_size)} known")
+
+        for task in items:
+            action = "fetch" if force or not existing_file_matches(task) else "skip "
+            filename = task.dest.name
+            log(
+                f"    {action} {task.category:<7} {task.name:<18} "
+                f"{filename} ({format_bytes(task.size)})"
+            )
     log("")
 
 
@@ -518,7 +702,7 @@ def download_one(task: DownloadTask, *, force: bool, timeout: int, retries: int)
     if not force and existing_file_matches(task):
         bytes_written = task.dest.stat().st_size
         emit(
-            f"skip  [{task.index:02d}/{task.total:02d}] {task.label}: "
+            f"skip  [{task.index:02d}/{task.total:02d}] {task.server}/{task.category}/{task.name}: "
             f"{format_bytes(bytes_written)} already exists"
         )
         return DownloadResult(task=task, status="skipped", bytes_written=bytes_written)
@@ -542,7 +726,7 @@ def download_one(task: DownloadTask, *, force: bool, timeout: int, retries: int)
                     task.size = total
 
                 emit(
-                    f"start [{task.index:02d}/{task.total:02d}] {task.label}: "
+                    f"start [{task.index:02d}/{task.total:02d}] {task.server}/{task.category}/{task.name}: "
                     f"{format_bytes(total)} -> {relative(task.dest)}"
                 )
 
@@ -563,14 +747,14 @@ def download_one(task: DownloadTask, *, force: bool, timeout: int, retries: int)
                                 f"  [{task.index:02d}/{task.total:02d}] "
                                 f"{progress_bar(bytes_written, total)} "
                                 f"{format_bytes(bytes_written)}/{format_bytes(total)} "
-                                f"{format_bytes(int(speed))}/s {task.label}"
+                                f"{format_bytes(int(speed))}/s {task.server}/{task.name}"
                             )
                             last_progress = now
 
             tmp.replace(task.dest)
             elapsed = time.monotonic() - start
             emit(
-                f"done  [{task.index:02d}/{task.total:02d}] {task.label}: "
+                f"done  [{task.index:02d}/{task.total:02d}] {task.server}/{task.category}/{task.name}: "
                 f"{format_bytes(bytes_written)} in {format_duration(elapsed)}"
             )
             return DownloadResult(task=task, status="downloaded", bytes_written=bytes_written)
@@ -598,6 +782,14 @@ def download_one(task: DownloadTask, *, force: bool, timeout: int, retries: int)
             time.sleep(delay)
 
     return DownloadResult(task=task, status="failed", message="unreachable retry path")
+
+
+def skipped_result(task: DownloadTask) -> DownloadResult:
+    return DownloadResult(
+        task=task,
+        status="skipped",
+        bytes_written=task.dest.stat().st_size if task.dest.exists() else 0,
+    )
 
 
 def cleanup_stale_jars(groups: dict[str, set[Path]], results: list[DownloadResult]) -> None:
@@ -630,44 +822,26 @@ def cleanup_temp_files(results: list[DownloadResult]) -> None:
         log(f"removed stale temp file: {relative(tmp)}")
 
 
-def run(args: argparse.Namespace) -> int:
-    workers = max(1, args.workers)
-
-    tasks, cleanup_groups = build_plan(args)
-    if not tasks:
-        log("no artifacts configured")
-        return 0
-
-    fill_missing_sizes(tasks, workers=workers, timeout=args.timeout)
-    print_plan(tasks, workers=workers, force=args.force)
-
-    if args.plan_only:
-        return 0
-
-    results: list[DownloadResult] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(tasks))) as pool:
-        future_map = {
-            pool.submit(
-                download_one,
-                task,
-                force=args.force,
-                timeout=args.download_timeout,
-                retries=args.retries,
-            ): task
-            for task in tasks
-        }
-        for future in concurrent.futures.as_completed(future_map):
-            results.append(future.result())
-
-    cleanup_stale_jars(cleanup_groups, results)
-    cleanup_temp_files(results)
-
+def print_summary(results: list[DownloadResult]) -> None:
     failed = [result for result in results if result.status == "failed"]
     downloaded = [result for result in results if result.status == "downloaded"]
     skipped = [result for result in results if result.status == "skipped"]
 
     log("")
-    log("artifact fetch summary")
+    log("Summary")
+    for server in SERVERS:
+        items = [result for result in results if result.task.server == server]
+        if not items:
+            continue
+        server_downloaded = sum(1 for result in items if result.status == "downloaded")
+        server_skipped = sum(1 for result in items if result.status == "skipped")
+        server_failed = sum(1 for result in items if result.status == "failed")
+        log(
+            f"  {server:<9} downloaded {server_downloaded:<2} "
+            f"skipped {server_skipped:<2} failed {server_failed:<2}"
+        )
+
+    log("")
     log(f"  downloaded: {len(downloaded)}")
     log(f"  skipped: {len(skipped)}")
     log(f"  failed: {len(failed)}")
@@ -676,6 +850,61 @@ def run(args: argparse.Namespace) -> int:
         log("")
         for result in failed:
             warn(f"{result.task.label}: {result.message}")
+
+
+def run(args: argparse.Namespace) -> int:
+    download_workers = max(1, args.workers)
+    size_workers = max(1, args.size_workers)
+
+    log("Artifact fetch")
+    log(f"  root: {ROOT}")
+
+    tasks, cleanup_groups = resolve_plan(args)
+    if not tasks:
+        log("no artifacts configured")
+        return 0
+
+    fill_missing_sizes(tasks, workers=size_workers, timeout=args.timeout)
+    print_plan(tasks, workers=download_workers, force=args.force)
+
+    if args.plan_only:
+        return 0
+
+    fetch_tasks = [task for task in tasks if args.force or not existing_file_matches(task)]
+    skipped_tasks = [task for task in tasks if task not in fetch_tasks]
+    results: list[DownloadResult] = [skipped_result(task) for task in skipped_tasks]
+
+    if args.verbose and skipped_tasks:
+        for task in skipped_tasks:
+            emit(
+                f"skip  [{task.index:02d}/{task.total:02d}] {task.server}/{task.category}/{task.name}: "
+                f"{format_bytes(task.dest.stat().st_size)} already exists"
+            )
+
+    if fetch_tasks:
+        log("Download")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(download_workers, len(fetch_tasks))) as pool:
+            future_map = {
+                pool.submit(
+                    download_one,
+                    task,
+                    force=args.force,
+                    timeout=args.download_timeout,
+                    retries=args.retries,
+                ): task
+                for task in fetch_tasks
+            }
+            for future in concurrent.futures.as_completed(future_map):
+                results.append(future.result())
+    else:
+        log("Download")
+        log("  nothing to fetch; all artifacts are already present")
+
+    cleanup_stale_jars(cleanup_groups, results)
+    cleanup_temp_files(results)
+    print_summary(results)
+
+    if any(result.status == "failed" for result in results):
         return 1
 
     log("artifact fetch completed")
@@ -689,6 +918,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         type=int,
         default=env_int("ARTIFACT_FETCH_WORKERS", 4),
         help="parallel download workers, default: ARTIFACT_FETCH_WORKERS or 4",
+    )
+    parser.add_argument(
+        "--metadata-workers",
+        type=int,
+        default=env_int("ARTIFACT_METADATA_WORKERS", 8),
+        help="parallel metadata resolve workers, default: ARTIFACT_METADATA_WORKERS or 8",
+    )
+    parser.add_argument(
+        "--size-workers",
+        type=int,
+        default=env_int("ARTIFACT_SIZE_WORKERS", 8),
+        help="parallel HEAD size-check workers, default: ARTIFACT_SIZE_WORKERS or 8",
     )
     parser.add_argument(
         "--retries",
@@ -722,6 +963,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--debug",
         action="store_true",
         help="show Python tracebacks for debugging",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="print skipped download entries as well as active downloads",
     )
     return parser.parse_args(argv)
 
