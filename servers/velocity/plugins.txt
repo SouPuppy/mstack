@@ -2,6 +2,8 @@
 
 # Required behavior:
 # - A /lobby command that sends players to the "lobby" server.
+# - Cross-server chat with /channel global|local.
+# - A proxy-level TAB list showing players across backend servers.
 #
 # Suggested options:
 # - velocity-hub
@@ -11,3 +13,9 @@
 # Optional:
 # - MiniMOTD for Velocity
 # - LuckPerms Velocity if cross-network permissions are needed
+
+# Modrinth Velocity plugin slugs:
+velocitab
+
+# Local jars built by project scripts:
+local:channel-chat-1.0.0.jar

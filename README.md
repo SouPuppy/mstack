@@ -79,6 +79,7 @@ Velocity
     operations.md
     persistence.md
     lobby-portals.md
+    network-chat-tab.md
     featured-worlds.md
 ```
 
@@ -207,6 +208,15 @@ Players return from any backend with:
 ```
 
 That command should be handled at the Velocity layer, so it works from Fabric, Paper, and Folia backends.
+
+Network chat is handled at the Velocity layer:
+
+```text
+/channel global
+/channel local
+```
+
+The Velocity TAB list is handled by Velocitab and shows players across backend servers with server labels.
 
 ## Backups
 

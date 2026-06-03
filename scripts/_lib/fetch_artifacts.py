@@ -48,6 +48,7 @@ DEFAULT_CREATIVE_PLUGINS = [
     "worldedit",
     "worldguard",
 ]
+DEFAULT_VELOCITY_PLUGINS: list[str] = []
 
 PRINT_LOCK = threading.Lock()
 JSON_CACHE: dict[str, object] = {}
@@ -444,6 +445,20 @@ def modrinth_task(
     )
 
 
+def local_artifact_entry(slug: str) -> str | None:
+    prefix = "local:"
+    if not slug.startswith(prefix):
+        return None
+    name = slug[len(prefix) :].strip()
+    if not name:
+        raise RuntimeError("local artifact entry is missing a jar filename")
+    if "/" in name or "\\" in name:
+        raise RuntimeError(f"local artifact entry must be a filename, not a path: {slug}")
+    if not name.endswith(".jar"):
+        raise RuntimeError(f"local artifact entry must end with .jar: {slug}")
+    return name
+
+
 def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set[Path]]]:
     jobs: list[ResolveJob] = []
     cleanup_groups: dict[str, set[Path]] = {}
@@ -517,6 +532,31 @@ def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set
                     slug,
                     dest_dir,
                     ["fabric"],
+                    timeout=args.timeout,
+                    retries=args.retries,
+                ),
+            )
+
+    velocity_plugins = configured_projects("velocity", "plugins", DEFAULT_VELOCITY_PLUGINS)
+    if velocity_plugins:
+        group = "velocity/plugins"
+        cleanup_groups[group] = set()
+        dest_dir = ARTIFACTS / "velocity" / "plugins"
+        for slug in velocity_plugins:
+            local_name = local_artifact_entry(slug)
+            if local_name is not None:
+                cleanup_groups[group].add(dest_dir / local_name)
+                continue
+            add_job(
+                "velocity",
+                "plugins",
+                slug,
+                lambda slug=slug, dest_dir=dest_dir: modrinth_task(
+                    "velocity",
+                    "plugins",
+                    slug,
+                    dest_dir,
+                    ["velocity"],
                     timeout=args.timeout,
                     retries=args.retries,
                 ),

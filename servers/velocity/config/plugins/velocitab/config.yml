@@ -1,0 +1,20 @@
+# Velocitab proxy TAB configuration.
+
+check_for_updates: true
+remove_nametags: false
+disable_header_footer_if_empty: true
+formatter: MINIMESSAGE
+fallback_enabled: true
+fallback_group: default
+show_all_players_from_all_groups: true
+enable_papi_hook: false
+papi_cache_time: 30000
+enable_mini_placeholders_hook: false
+send_scoreboard_packets: true
+fallback_to_papi_if_placeholder_blank: false
+sort_players: true
+remove_spectator_effect: true
+enable_plugin_message_api: true
+force_sending_tab_list_packets: false
+enable_relational_placeholders: false
+server_links: []
