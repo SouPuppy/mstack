@@ -107,6 +107,171 @@ join_items() {
   printf "%s\n" "$output"
 }
 
+human_size() {
+  local path="$1"
+  local size
+
+  [[ -e "$path" ]] || return 1
+
+  size="$(du -sh "$path" 2>/dev/null | awk 'NR == 1 { print $1 }' || true)"
+  [[ -n "$size" ]] || return 1
+
+  printf "%s\n" "$size"
+}
+
+usage_bar() {
+  local percent="$1"
+  local width=20
+  local filled=0
+  local empty
+  local filled_bar
+  local empty_bar
+
+  if [[ "$percent" =~ ^[0-9]+$ ]]; then
+    (( percent > 100 )) && percent=100
+    filled=$((percent * width / 100))
+  fi
+  empty=$((width - filled))
+
+  printf -v filled_bar "%*s" "$filled" ""
+  printf -v empty_bar "%*s" "$empty" ""
+  printf "[%s%s]" "${filled_bar// /#}" "${empty_bar// /-}"
+}
+
+disk_usage_row() {
+  local area="$1"
+  local path="$2"
+  local fields
+  local size
+  local used
+  local avail
+  local use_percent
+  local use_number
+  local message
+
+  if [[ ! -e "$path" ]]; then
+    info "$area" "disk unavailable: $path"
+    return
+  fi
+
+  fields="$(df -hP "$path" 2>/dev/null | awk 'NR == 2 { print $2 "|" $3 "|" $4 "|" $5 }' || true)"
+  if [[ -z "$fields" ]]; then
+    warn_row "$area" "disk usage unavailable: $path"
+    return
+  fi
+
+  IFS="|" read -r size used avail use_percent <<< "$fields"
+  use_number="${use_percent%\%}"
+  message="disk $size size, $used used, $avail free, $(usage_bar "$use_number") $use_percent"
+
+  if [[ "$use_number" =~ ^[0-9]+$ && "$use_number" -ge 90 ]]; then
+    bad "$area" "$message"
+  elif [[ "$use_number" =~ ^[0-9]+$ && "$use_number" -ge 80 ]]; then
+    warn_row "$area" "$message"
+  else
+    ok "$area" "$message"
+  fi
+}
+
+size_row() {
+  local area="$1"
+  local path="$2"
+  local size
+
+  if [[ ! -e "$path" ]]; then
+    info "$area" "unavailable: $path"
+    return
+  fi
+
+  if size="$(human_size "$path")"; then
+    ok "$area" "$size"
+  else
+    warn_row "$area" "size unavailable: $path"
+  fi
+}
+
+find_backup_archives() {
+  local path="$1"
+
+  [[ -d "$path" ]] || return 0
+  find "$path" -type f -name '*.tar.gz' -print 2>/dev/null || true
+}
+
+backup_archive_count() {
+  local path="$1"
+
+  find_backup_archives "$path" | wc -l | tr -d '[:space:]'
+}
+
+backup_noun() {
+  local count="$1"
+
+  if [[ "$count" -eq 1 ]]; then
+    printf "backup"
+  else
+    printf "backups"
+  fi
+}
+
+archive_noun() {
+  local count="$1"
+
+  if [[ "$count" -eq 1 ]]; then
+    printf "archive"
+  else
+    printf "archives"
+  fi
+}
+
+latest_backup_archive() {
+  local path="$1"
+  local line
+
+  [[ -d "$path" ]] || return 1
+
+  line="$(
+    find "$path" -type f -name '*.tar.gz' -printf '%T@ %p\n' 2>/dev/null \
+      | sort -nr \
+      | head -n 1 \
+      || true
+  )"
+  [[ -n "$line" ]] || return 1
+
+  printf "%s\n" "${line#* }"
+}
+
+latest_backup_time() {
+  local path="$1"
+  local time
+
+  time="$(date -r "$path" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || true)"
+  [[ -n "$time" ]] || return 1
+
+  printf "%s\n" "$time"
+}
+
+relative_backup_path() {
+  local path="$1"
+  local prefix="$BACKUP_ROOT/"
+
+  if [[ "$path" == "$prefix"* ]]; then
+    printf "%s\n" "${path#"$prefix"}"
+  else
+    basename "$path"
+  fi
+}
+
+metadata_status() {
+  local server="$1"
+  local metadata="metadata/latest-$server.txt"
+
+  if [[ -f "$BACKUP_ROOT/$metadata" ]]; then
+    printf "%s ok" "$metadata"
+  else
+    printf "%s missing" "$metadata"
+  fi
+}
+
 is_core_server() {
   local server="$1"
   local core_server
@@ -296,6 +461,111 @@ check_compose() {
   fi
 }
 
+show_backup_summary() {
+  local count
+  local size
+  local latest
+  local latest_label
+  local latest_time
+  local noun
+
+  if [[ ! -d "$BACKUP_ROOT" ]]; then
+    info "Backups" "backup unavailable: $BACKUP_ROOT"
+    return
+  fi
+
+  if ! size="$(human_size "$BACKUP_ROOT")"; then
+    size="unknown"
+  fi
+
+  count="$(backup_archive_count "$BACKUP_ROOT")"
+  if [[ "$count" -eq 0 ]]; then
+    info "Backups" "no backup archives yet, $size total"
+    return
+  fi
+
+  latest="$(latest_backup_archive "$BACKUP_ROOT" || true)"
+  if [[ -n "$latest" ]]; then
+    latest_label="$(relative_backup_path "$latest")"
+    latest_time="$(latest_backup_time "$latest" || true)"
+  else
+    latest_label="unknown"
+    latest_time=""
+  fi
+
+  noun="$(archive_noun "$count")"
+  if [[ -n "$latest_time" ]]; then
+    info "Backups" "$count $noun, $size total, latest $latest_label at $latest_time"
+  else
+    info "Backups" "$count $noun, $size total, latest $latest_label"
+  fi
+}
+
+show_backup_server_storage() {
+  local server
+  local server_dir
+  local count
+  local size
+  local latest
+  local latest_label
+  local latest_time
+  local noun
+  local metadata
+
+  [[ -d "$BACKUP_ROOT" ]] || return
+
+  for server in "${BACKUP_SERVERS[@]}"; do
+    server_dir="$BACKUP_ROOT/$server"
+    count="$(backup_archive_count "$server_dir")"
+    metadata="$(metadata_status "$server")"
+
+    if [[ "$count" -eq 0 ]]; then
+      info "$server" "0 backups, $metadata"
+      continue
+    fi
+
+    if ! size="$(human_size "$server_dir")"; then
+      size="unknown"
+    fi
+
+    latest="$(latest_backup_archive "$server_dir" || true)"
+    if [[ -n "$latest" ]]; then
+      latest_label="$(basename "$latest")"
+      latest_time="$(latest_backup_time "$latest" || true)"
+    else
+      latest_label="unknown"
+      latest_time=""
+    fi
+
+    noun="$(backup_noun "$count")"
+    if [[ -n "$latest_time" ]]; then
+      info "$server" "$count $noun, $size total, latest $latest_label at $latest_time, $metadata"
+    else
+      info "$server" "$count $noun, $size total, latest $latest_label, $metadata"
+    fi
+  done
+}
+
+show_storage() {
+  section "Storage"
+
+  disk_usage_row "Project" "$PROJECT_ROOT"
+  size_row "Runtime" "$PROJECT_ROOT/runtime"
+  size_row "Artifacts" "$PROJECT_ROOT/artifacts"
+
+  if [[ -e "$BACKUP_ROOT" ]]; then
+    disk_usage_row "Backups" "$BACKUP_ROOT"
+    show_backup_summary
+  else
+    info "Backups" "backup unavailable: $BACKUP_ROOT"
+    return
+  fi
+
+  if [[ "$verbose" -eq 1 ]]; then
+    show_backup_server_storage
+  fi
+}
+
 show_services_json() {
   local json="$1"
 
@@ -390,6 +660,7 @@ check_backups
 check_runtime_dirs
 check_artifacts
 check_compose
+show_storage
 show_services
 
 section "Summary"
