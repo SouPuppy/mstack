@@ -2,8 +2,8 @@ config-version = "2.7"
 bind = "0.0.0.0:25565"
 motd = "<green>Minecraft Network"
 show-max-players = 100
-online-mode = true
-force-key-authentication = true
+online-mode = {{VELOCITY_ONLINE_MODE}}
+force-key-authentication = {{VELOCITY_FORCE_KEY_AUTHENTICATION}}
 prevent-client-proxy-connections = false
 
 player-info-forwarding-mode = "modern"

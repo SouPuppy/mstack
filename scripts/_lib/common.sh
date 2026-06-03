@@ -24,6 +24,8 @@ load_env() {
   : "${BACKUP_ROOT:=/mnt/d/Backups/minecraft}"
   : "${BACKUP_RETENTION_DAYS:=7}"
   : "${VELOCITY_FORWARDING_SECRET:=change-me}"
+  : "${VELOCITY_ONLINE_MODE:=false}"
+  : "${VELOCITY_FORCE_KEY_AUTHENTICATION:=false}"
   : "${RCON_PASSWORD:=change-me}"
   : "${LOBBY_RCON_PORT:=25575}"
   : "${SURVIVAL_RCON_PORT:=25576}"
@@ -232,6 +234,8 @@ render_template() {
 
   sed \
     -e "s|{{VELOCITY_FORWARDING_SECRET}}|$VELOCITY_FORWARDING_SECRET|g" \
+    -e "s|{{VELOCITY_ONLINE_MODE}}|$VELOCITY_ONLINE_MODE|g" \
+    -e "s|{{VELOCITY_FORCE_KEY_AUTHENTICATION}}|$VELOCITY_FORCE_KEY_AUTHENTICATION|g" \
     -e "s|{{RCON_PASSWORD}}|$RCON_PASSWORD|g" \
     -e "s|{{MC_VERSION}}|$MC_VERSION|g" \
     "$source" | write_file_if_changed "$target"

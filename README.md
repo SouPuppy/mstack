@@ -99,6 +99,9 @@ Edit `.env` and set at least:
 
 ```dotenv
 VELOCITY_FORWARDING_SECRET=replace-with-a-long-random-secret
+VELOCITY_VERSION=3.4.0-SNAPSHOT
+VELOCITY_ONLINE_MODE=false
+VELOCITY_FORCE_KEY_AUTHENTICATION=false
 RCON_PASSWORD=replace-with-a-long-random-password
 ```
 

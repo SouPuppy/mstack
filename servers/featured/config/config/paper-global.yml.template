@@ -1,5 +1,5 @@
 proxies:
   velocity:
     enabled: true
-    online-mode: true
+    online-mode: {{VELOCITY_ONLINE_MODE}}
     secret: "{{VELOCITY_FORWARDING_SECRET}}"

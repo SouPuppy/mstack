@@ -1,4 +1,4 @@
-hackOnlineMode = true
+hackOnlineMode = {{VELOCITY_ONLINE_MODE}}
 hackEarlySend = false
 hackMessageChain = true
 disconnectMessage = "This mirror must be joined through Velocity."
