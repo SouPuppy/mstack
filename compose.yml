@@ -1,0 +1,114 @@
+name: minecraft
+
+x-java-runner: &java-runner
+  image: minecraft-java-runner:local
+  build:
+    context: ./docker/java-runner
+    args:
+      JAVA_BASE_IMAGE: "${JAVA_BASE_IMAGE:-eclipse-temurin:21-jre}"
+  restart: unless-stopped
+  networks:
+    - mcnet
+  environment:
+    TZ: "${TZ:-Asia/Shanghai}"
+    SERVER_JAR: server.jar
+    JAVA_FLAGS: "${JAVA_FLAGS:-}"
+
+services:
+  velocity:
+    <<: *java-runner
+    container_name: mc-velocity
+    ports:
+      - "${VELOCITY_PORT:-25565}:25565"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      SERVER_JAR: server.jar
+      MEMORY: "${VELOCITY_MEMORY:-512M}"
+      JAVA_FLAGS: "${VELOCITY_JAVA_FLAGS:-}"
+      SERVER_ARGS: ""
+      WRITE_EULA: "false"
+    volumes:
+      - ./runtime/data/velocity:/data
+
+  lobby:
+    <<: *java-runner
+    container_name: mc-lobby
+    ports:
+      - "127.0.0.1:${LOBBY_RCON_PORT:-25575}:25575"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      SERVER_JAR: server.jar
+      MEMORY: "${LOBBY_MEMORY:-2G}"
+      JAVA_FLAGS: "${LOBBY_JAVA_FLAGS:-}"
+      SERVER_ARGS: "nogui"
+      WRITE_EULA: "true"
+    volumes:
+      - ./runtime/data/lobby:/data
+
+  survival:
+    <<: *java-runner
+    container_name: mc-survival
+    ports:
+      - "127.0.0.1:${SURVIVAL_RCON_PORT:-25576}:25575"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      SERVER_JAR: server.jar
+      MEMORY: "${SURVIVAL_MEMORY:-6G}"
+      JAVA_FLAGS: "${SURVIVAL_JAVA_FLAGS:-}"
+      SERVER_ARGS: "nogui"
+      WRITE_EULA: "true"
+    volumes:
+      - ./runtime/data/survival:/data
+
+  mirror:
+    <<: *java-runner
+    container_name: mc-mirror
+    profiles:
+      - test
+    ports:
+      - "127.0.0.1:${MIRROR_RCON_PORT:-25577}:25575"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      SERVER_JAR: server.jar
+      MEMORY: "${MIRROR_MEMORY:-4G}"
+      JAVA_FLAGS: "${MIRROR_JAVA_FLAGS:-}"
+      SERVER_ARGS: "nogui"
+      WRITE_EULA: "true"
+    volumes:
+      - ./runtime/data/mirror:/data
+
+  creative:
+    <<: *java-runner
+    container_name: mc-creative
+    ports:
+      - "127.0.0.1:${CREATIVE_RCON_PORT:-25578}:25575"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      SERVER_JAR: server.jar
+      MEMORY: "${CREATIVE_MEMORY:-4G}"
+      JAVA_FLAGS: "${CREATIVE_JAVA_FLAGS:-}"
+      SERVER_ARGS: "nogui"
+      WRITE_EULA: "true"
+    volumes:
+      - ./runtime/data/creative:/data
+
+  featured:
+    <<: *java-runner
+    container_name: mc-featured
+    profiles:
+      - featured
+    ports:
+      - "127.0.0.1:${FEATURED_RCON_PORT:-25579}:25575"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      SERVER_JAR: server.jar
+      MEMORY: "${FEATURED_MEMORY:-4G}"
+      JAVA_FLAGS: "${FEATURED_JAVA_FLAGS:-}"
+      SERVER_ARGS: "nogui"
+      WRITE_EULA: "true"
+    volumes:
+      - ./runtime/data/featured:/data
+
+networks:
+  mcnet:
+    driver: bridge

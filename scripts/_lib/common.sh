@@ -1,0 +1,351 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+SCRIPT_ROOT="${SCRIPT_ROOT:-$PROJECT_ROOT/scripts}"
+COMPOSE_FILE="${COMPOSE_FILE:-$PROJECT_ROOT/compose.yml}"
+ENV_FILE="${ENV_FILE:-$PROJECT_ROOT/.env}"
+
+SERVERS=(velocity lobby survival mirror creative featured)
+BACKUP_SERVERS=(lobby survival mirror creative featured)
+CORE_SERVERS=(velocity lobby survival creative)
+
+load_env() {
+  if [[ -f "$ENV_FILE" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+    set +a
+  fi
+
+  : "${TZ:=Asia/Shanghai}"
+  : "${MC_VERSION:=1.21.1}"
+  : "${BACKUP_ROOT:=/mnt/d/Backups/minecraft}"
+  : "${BACKUP_RETENTION_DAYS:=7}"
+  : "${VELOCITY_FORWARDING_SECRET:=change-me}"
+  : "${RCON_PASSWORD:=change-me}"
+  : "${LOBBY_RCON_PORT:=25575}"
+  : "${SURVIVAL_RCON_PORT:=25576}"
+  : "${MIRROR_RCON_PORT:=25577}"
+  : "${CREATIVE_RCON_PORT:=25578}"
+  : "${FEATURED_RCON_PORT:=25579}"
+}
+
+linux_docker_available() {
+  docker version >/dev/null 2>&1
+}
+
+windows_docker_available() {
+  command -v powershell.exe >/dev/null 2>&1 || return 1
+  powershell.exe -NoProfile -Command "docker version *> \$null" >/dev/null 2>&1
+}
+
+ps_quote() {
+  local value="$1"
+  value="${value//\'/\'\'}"
+  printf "'%s'" "$value"
+}
+
+windows_compose() {
+  local win_root
+  local command
+  local arg
+
+  win_root="$(wslpath -w "$PROJECT_ROOT" | tr -d '\r')"
+  command="Set-Location $(ps_quote "$win_root"); docker compose"
+
+  if [[ -f "$ENV_FILE" ]]; then
+    command="$command --env-file .env"
+  fi
+
+  command="$command -f compose.yml"
+
+  for arg in "$@"; do
+    command="$command $(ps_quote "$arg")"
+  done
+
+  powershell.exe -NoProfile -Command "$command"
+}
+
+compose() {
+  if linux_docker_available; then
+    if [[ -f "$ENV_FILE" ]]; then
+      docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+    else
+      docker compose -f "$COMPOSE_FILE" "$@"
+    fi
+  elif windows_docker_available; then
+    windows_compose "$@"
+  elif [[ -f "$ENV_FILE" ]]; then
+    docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+  else
+    docker compose -f "$COMPOSE_FILE" "$@"
+  fi
+}
+
+docker_image_exists() {
+  local image="$1"
+
+  if linux_docker_available; then
+    docker image inspect "$image" >/dev/null 2>&1
+  elif windows_docker_available; then
+    powershell.exe -NoProfile -Command "docker image inspect $(ps_quote "$image") *> \$null" >/dev/null 2>&1
+  else
+    return 1
+  fi
+}
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+warn() {
+  echo "warning: $*" >&2
+}
+
+timestamp() {
+  date +%Y-%m-%d_%H%M%S
+}
+
+copy_file_if_changed() {
+  local source="$1"
+  local target="$2"
+  local tmp
+
+  mkdir -p "$(dirname "$target")"
+
+  if [[ -f "$target" ]] && cmp -s "$source" "$target"; then
+    return 0
+  fi
+
+  tmp="$target.tmp.$$"
+  if ! cp "$source" "$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  if ! mv "$tmp" "$target"; then
+    rm -f "$tmp"
+    return 1
+  fi
+}
+
+write_file_if_changed() {
+  local target="$1"
+  local tmp
+
+  mkdir -p "$(dirname "$target")"
+  tmp="$target.tmp.$$"
+  if ! cat > "$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+
+  if [[ -f "$target" ]] && cmp -s "$tmp" "$target"; then
+    rm -f "$tmp"
+    return 0
+  fi
+
+  if ! mv "$tmp" "$target"; then
+    rm -f "$tmp"
+    return 1
+  fi
+}
+
+contains_item() {
+  local needle="$1"
+  shift
+  local item
+
+  for item in "$@"; do
+    [[ "$item" == "$needle" ]] && return 0
+  done
+
+  return 1
+}
+
+unique_path() {
+  local base="$1"
+  local candidate="$base"
+  local counter=2
+
+  while [[ -e "$candidate" ]]; do
+    candidate="$base-$counter"
+    counter=$((counter + 1))
+  done
+
+  printf "%s\n" "$candidate"
+}
+
+unique_backup_path() {
+  local server="$1"
+  local stamp="$2"
+  local candidate="$BACKUP_ROOT/$server/$stamp.tar.gz"
+  local counter=2
+
+  while [[ -e "$candidate" || -e "$candidate.tmp" ]]; do
+    candidate="$BACKUP_ROOT/$server/$stamp-$counter.tar.gz"
+    counter=$((counter + 1))
+  done
+
+  printf "%s\n" "$candidate"
+}
+
+is_known_server() {
+  local server="$1"
+  local item
+  for item in "${SERVERS[@]}"; do
+    [[ "$item" == "$server" ]] && return 0
+  done
+  return 1
+}
+
+is_backup_server() {
+  local server="$1"
+  local item
+  for item in "${BACKUP_SERVERS[@]}"; do
+    [[ "$item" == "$server" ]] && return 0
+  done
+  return 1
+}
+
+ensure_runtime_dirs() {
+  local server
+  mkdir -p "$PROJECT_ROOT/runtime/data" "$PROJECT_ROOT/runtime/logs" "$PROJECT_ROOT/runtime/tmp"
+  for server in "${SERVERS[@]}"; do
+    mkdir -p "$PROJECT_ROOT/runtime/data/$server"
+  done
+}
+
+ensure_backup_dirs() {
+  local server
+  mkdir -p "$BACKUP_ROOT/metadata"
+  for server in "${BACKUP_SERVERS[@]}"; do
+    mkdir -p "$BACKUP_ROOT/$server"
+  done
+}
+
+render_template() {
+  local source="$1"
+  local target="$2"
+
+  sed \
+    -e "s|{{VELOCITY_FORWARDING_SECRET}}|$VELOCITY_FORWARDING_SECRET|g" \
+    -e "s|{{RCON_PASSWORD}}|$RCON_PASSWORD|g" \
+    -e "s|{{MC_VERSION}}|$MC_VERSION|g" \
+    "$source" | write_file_if_changed "$target"
+}
+
+copy_config_tree() {
+  local source="$1"
+  local target="$2"
+
+  [[ -d "$source" ]] || return 0
+  mkdir -p "$target"
+
+  while IFS= read -r dir; do
+    mkdir -p "$target/${dir#./}"
+  done < <(cd "$source" && find . -type d -print)
+
+  while IFS= read -r file; do
+    local source_file="$source/$file"
+    local target_file="$target/${file#./}"
+
+    if [[ "$target_file" == *.template ]]; then
+      target_file="${target_file%.template}"
+      mkdir -p "$(dirname "$target_file")"
+      render_template "$source_file" "$target_file"
+    else
+      copy_file_if_changed "$source_file" "$target_file"
+    fi
+  done < <(cd "$source" && find . -type f -print)
+}
+
+copy_jars_idempotent() {
+  local source="$1"
+  local target="$2"
+  local expected=()
+  local jar
+  local target_jar
+  local name
+
+  [[ -d "$source" ]] || return 0
+  mkdir -p "$target"
+
+  while IFS= read -r jar; do
+    name="$(basename "$jar")"
+    expected+=("$name")
+    copy_file_if_changed "$jar" "$target/$name"
+  done < <(find "$source" -maxdepth 1 -type f -name '*.jar' -print | sort)
+
+  while IFS= read -r target_jar; do
+    name="$(basename "$target_jar")"
+    if ! contains_item "$name" "${expected[@]}"; then
+      rm -f "$target_jar"
+    fi
+  done < <(find "$target" -maxdepth 1 -type f -name '*.jar' -print | sort)
+}
+
+copy_artifact_tree() {
+  local source="$1"
+  local target="$2"
+
+  [[ -d "$source" ]] || return 0
+  mkdir -p "$target"
+
+  if [[ -f "$source/server.jar" ]]; then
+    copy_file_if_changed "$source/server.jar" "$target/server.jar"
+  fi
+
+  if [[ -d "$source/plugins" ]]; then
+    copy_jars_idempotent "$source/plugins" "$target/plugins"
+  fi
+
+  if [[ -d "$source/mods" ]]; then
+    copy_jars_idempotent "$source/mods" "$target/mods"
+  fi
+}
+
+sync_server_config() {
+  local server="$1"
+  is_known_server "$server" || die "unknown server: $server"
+
+  load_env
+  ensure_runtime_dirs
+
+  copy_config_tree "$PROJECT_ROOT/servers/$server/config" "$PROJECT_ROOT/runtime/data/$server"
+  copy_artifact_tree "$PROJECT_ROOT/artifacts/$server" "$PROJECT_ROOT/runtime/data/$server"
+
+  if [[ "$server" == "mirror" ]]; then
+    copy_config_tree "$PROJECT_ROOT/servers/mirror/config-overrides" "$PROJECT_ROOT/runtime/data/mirror"
+  fi
+}
+
+service_is_running() {
+  local server="$1"
+  compose ps --status running --services | grep -Fxq "$server"
+}
+
+rcon() {
+  local server="$1"
+  shift
+  local port_var
+  local port
+
+  case "$server" in
+    lobby) port_var="LOBBY_RCON_PORT" ;;
+    survival) port_var="SURVIVAL_RCON_PORT" ;;
+    mirror) port_var="MIRROR_RCON_PORT" ;;
+    creative) port_var="CREATIVE_RCON_PORT" ;;
+    featured) port_var="FEATURED_RCON_PORT" ;;
+    *) die "server does not support rcon: $server" ;;
+  esac
+
+  port="${!port_var}"
+  python3 "$PROJECT_ROOT/scripts/_lib/rcon.py" \
+    --host 127.0.0.1 \
+    --port "$port" \
+    --password "$RCON_PASSWORD" \
+    "$@"
+}

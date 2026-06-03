@@ -1,0 +1,16 @@
+server-port=25565
+online-mode=false
+enforce-secure-profile=false
+enable-command-block=false
+enable-rcon=true
+rcon.port=25575
+rcon.password={{RCON_PASSWORD}}
+spawn-protection=0
+gamemode=adventure
+difficulty=peaceful
+allow-nether=false
+allow-flight=true
+motd=Lobby
+view-distance=8
+simulation-distance=4
+white-list=false

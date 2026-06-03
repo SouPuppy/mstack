@@ -1,0 +1,15 @@
+server-port=25565
+online-mode=false
+enforce-secure-profile=false
+enable-rcon=true
+rcon.port=25575
+rcon.password={{RCON_PASSWORD}}
+spawn-protection=0
+gamemode=creative
+difficulty=peaceful
+allow-nether=false
+allow-flight=true
+motd=Creative
+view-distance=10
+simulation-distance=6
+white-list=true

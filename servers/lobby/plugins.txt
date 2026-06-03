@@ -1,0 +1,7 @@
+# Lobby Paper plugins
+
+luckperms
+minimotd
+
+# Portal switching still needs a confirmed Paper plugin source.
+# Put manual portal plugin jars in artifacts/lobby/plugins/.

@@ -1,0 +1,175 @@
+# Operations
+
+## Diagnose
+
+```bash
+./scripts/utils/diagnose.sh
+```
+
+This prints a compact health report and includes the current Compose service status.
+Use verbose mode when you want optional artifact details or mount options:
+
+```bash
+./scripts/utils/diagnose.sh --verbose
+```
+
+Disable color when writing output to logs:
+
+```bash
+./scripts/utils/diagnose.sh --no-color
+```
+
+## Idempotency
+
+Daily operations are designed to be safe to repeat:
+
+- `scripts/tools/fetch-artifacts.sh` skips matching local artifacts and only downloads missing or changed files.
+- `scripts/ops/sync.sh all` copies changed files only, keeps generated config directories, and removes stale top-level plugin/mod jars only after replacement jars are copied successfully.
+- `scripts/ops/build.sh` and `scripts/ops/up.sh` can be rerun to converge the Compose stack.
+- `scripts/ops/down.sh` can be rerun when the stack is already stopped.
+- `scripts/ops/bootstrap.sh` can be rerun; it fetches, builds, syncs, and diagnoses again.
+
+State-changing tools are repeat-safe but intentionally create new history:
+
+- `scripts/tools/backup.sh` creates a new timestamped backup each run and updates `metadata/latest-<server>.txt` after the archive is complete.
+- `scripts/tools/restore.sh`, `scripts/tools/mirror.sh`, and `scripts/tools/feature.sh` validate sources in `runtime/tmp` before replacing runtime data, and archive previous data under `runtime/tmp/*-archive/`.
+
+## Local Artifacts
+
+The stack does not use `itzg/*` images or image-driven mod/plugin downloads.
+
+Place server jars locally:
+
+```text
+artifacts/velocity/server.jar
+artifacts/lobby/server.jar
+artifacts/survival/server.jar
+artifacts/creative/server.jar
+```
+
+Place optional jars when those servers are enabled:
+
+```text
+artifacts/mirror/server.jar
+artifacts/featured/server.jar
+```
+
+Place plugin and mod jars locally:
+
+```text
+artifacts/lobby/plugins/
+artifacts/survival/mods/
+artifacts/mirror/mods/
+artifacts/creative/plugins/
+artifacts/featured/plugins/
+```
+
+Fetch the default artifact set:
+
+```bash
+./scripts/tools/fetch-artifacts.sh
+```
+
+Preview the artifact plan without downloading:
+
+```bash
+./scripts/tools/fetch-artifacts.sh --plan-only
+```
+
+Increase or reduce parallel downloads:
+
+```bash
+./scripts/tools/fetch-artifacts.sh --workers 6
+```
+
+Apply artifacts and config into runtime directories:
+
+```bash
+./scripts/ops/sync.sh all
+```
+
+Build the local Java runner image:
+
+```bash
+./scripts/ops/build.sh
+```
+
+The local Docker image is built from `docker/java-runner/`. By default it uses:
+
+```dotenv
+JAVA_BASE_IMAGE=eclipse-temurin:21-jre
+```
+
+If Docker Hub access is unreliable, import or mirror that base image and change `JAVA_BASE_IMAGE` in `.env`.
+
+Run the full first-time bootstrap flow:
+
+```bash
+./scripts/ops/bootstrap.sh
+```
+
+This fetches artifacts, builds the local image, syncs runtime files, and runs diagnostics.
+
+## Start Core Services
+
+```bash
+./scripts/ops/up.sh
+```
+
+Starts:
+
+```text
+velocity
+lobby
+survival
+creative
+```
+
+## Optional Services
+
+Start the survival mirror:
+
+```bash
+docker compose --profile test up -d mirror
+```
+
+Start the featured slot:
+
+```bash
+docker compose --profile featured up -d featured
+```
+
+## Logs
+
+```bash
+./scripts/utils/diagnose.sh
+```
+
+```bash
+docker compose logs -f velocity
+docker compose logs -f lobby
+docker compose logs -f survival
+```
+
+## Backups
+
+```bash
+./scripts/tools/backup.sh survival
+./scripts/tools/backup.sh lobby
+./scripts/tools/backup.sh creative
+./scripts/tools/backup.sh featured
+```
+
+## Restore
+
+Restore a server from a backup:
+
+```bash
+./scripts/tools/restore.sh creative /mnt/d/Backups/minecraft/creative/2026-06-02_030000.tar.gz
+```
+
+Restore mirror from the latest survival backup:
+
+```bash
+./scripts/tools/mirror.sh
+```

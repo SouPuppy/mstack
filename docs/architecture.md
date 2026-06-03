@@ -1,0 +1,67 @@
+# Architecture
+
+The stack is built around a stable Velocity network with independent backend instances.
+
+The Docker image is intentionally small and local. It only provides Java and a generic entrypoint. Server jars, plugin jars, and mod jars are local artifacts managed by this project. This avoids hidden image behavior such as automatic server generation, plugin downloads, or server-type branching.
+
+## Services
+
+| Service | Runtime | Role |
+| --- | --- | --- |
+| `velocity` | Velocity | Public entry point and cross-server routing |
+| `lobby` | Paper | Sky-island portal lobby |
+| `survival` | Fabric | Technical survival server |
+| `mirror` | Fabric | Test mirror restored from survival backups |
+| `creative` | Paper | Creative building, redstone, and WorldEdit |
+| `featured` | Paper/Folia | Rotating limited-time gameplay slot |
+
+## Boundaries
+
+Velocity only knows backend service names:
+
+```text
+lobby:25565
+survival:25565
+mirror:25565
+creative:25565
+featured:25565
+```
+
+Backend servers do not expose public ports. They only join the internal Docker network.
+
+Each server has its own config source:
+
+```text
+servers/<name>/config
+```
+
+Each server has its own local artifact source:
+
+```text
+artifacts/<name>
+```
+
+Each server has its own runtime data:
+
+```text
+runtime/data/<name>
+```
+
+Backups are outside the project:
+
+```text
+/mnt/d/Backups/minecraft/<name>
+```
+
+## Configuration Flow
+
+Configuration templates are synced into runtime directories before startup:
+
+```text
+servers/<name>/config -> runtime/data/<name>
+artifacts/<name>       -> runtime/data/<name>
+```
+
+Files ending in `.template` are rendered by `./scripts/ops/sync.sh`.
+
+This keeps secrets out of Git while still keeping the server layout reproducible.

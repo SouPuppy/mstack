@@ -1,0 +1,5 @@
+hackOnlineMode = true
+hackEarlySend = false
+hackMessageChain = true
+disconnectMessage = "This mirror must be joined through Velocity."
+secret = "{{VELOCITY_FORWARDING_SECRET}}"

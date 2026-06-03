@@ -1,0 +1,12 @@
+# Survival Fabric mods
+
+fabric-api
+carpet
+carpet-extra
+fabricproxy-lite
+syncmatica
+servux
+
+# Client-side schematics are expected to use the Litematica ecosystem.
+# Server-side support should stay limited to sharing/syncing and technical utility.
+# Put mod jars in artifacts/survival/mods/.

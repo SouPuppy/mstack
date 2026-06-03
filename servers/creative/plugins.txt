@@ -1,0 +1,10 @@
+# Creative Paper plugins
+
+luckperms
+worldedit
+worldguard
+
+# Optional after confirming version compatibility:
+# fastasyncworldedit
+# essentialsx
+# multiverse-core

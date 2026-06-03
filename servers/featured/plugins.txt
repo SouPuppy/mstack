@@ -1,0 +1,7 @@
+# Featured Paper/Folia plugins
+
+# This file should describe the currently active featured gameplay.
+#
+# Keep the Velocity service name as "featured" even when the mode changes.
+# If a mode becomes permanent, promote it through a separate architecture change.
+# Put plugin jars in artifacts/featured/plugins/.

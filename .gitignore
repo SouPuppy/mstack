@@ -1,0 +1,14 @@
+.env
+
+runtime/data/
+runtime/logs/
+runtime/tmp/
+
+*.tar.gz
+*.zip
+*.log
+*.swp
+.DS_Store
+
+artifacts/**/*.jar
+artifacts/**/*.zip

@@ -1,0 +1,13 @@
+# Velocity plugins
+
+# Required behavior:
+# - A /lobby command that sends players to the "lobby" server.
+#
+# Suggested options:
+# - velocity-hub
+# - ExoHub
+# - a tiny custom Velocity plugin if existing plugins do not match the command requirements
+#
+# Optional:
+# - MiniMOTD for Velocity
+# - LuckPerms Velocity if cross-network permissions are needed
