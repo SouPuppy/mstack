@@ -1,7 +1,7 @@
 config-version = "2.7"
 bind = "0.0.0.0:25565"
-motd = "<green>Minecraft Network"
-show-max-players = 100
+motd = "<{{SERVER_BRAND_PRIMARY}}>{{SERVER_BRAND_NAME}} <dark_gray>| <{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}}"
+show-max-players = {{SERVER_BRAND_MAX_PLAYERS}}
 online-mode = {{VELOCITY_ONLINE_MODE}}
 force-key-authentication = {{VELOCITY_FORCE_KEY_AUTHENTICATION}}
 prevent-client-proxy-connections = false
@@ -38,5 +38,5 @@ announce-forge = false
 [query]
 enabled = false
 port = 25577
-map = "Velocity"
+map = "{{SERVER_BRAND_NAME}}"
 show-plugins = false

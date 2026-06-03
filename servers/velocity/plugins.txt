@@ -15,6 +15,7 @@
 # - LuckPerms Velocity if cross-network permissions are needed
 
 # Modrinth Velocity plugin slugs:
+minimotd
 velocitab
 
 # Local jars built by project scripts:

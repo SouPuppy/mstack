@@ -26,6 +26,14 @@ load_env() {
   : "${VELOCITY_FORWARDING_SECRET:=change-me}"
   : "${VELOCITY_ONLINE_MODE:=false}"
   : "${VELOCITY_FORCE_KEY_AUTHENTICATION:=false}"
+  if [[ -z "${SERVER_BRAND_NAME:-}" ]]; then
+    SERVER_BRAND_NAME="Soupup's Fantasy"
+  fi
+  : "${SERVER_BRAND_TAGLINE:=A quiet fantasy network}"
+  : "${SERVER_BRAND_PRIMARY:=#d7b56d}"
+  : "${SERVER_BRAND_MUTED:=#9ca3af}"
+  : "${SERVER_BRAND_MAX_PLAYERS:=20}"
+  : "${SERVER_BRAND_ICON:=logo}"
   : "${RCON_PASSWORD:=change-me}"
   : "${LOBBY_RCON_PORT:=25575}"
   : "${SURVIVAL_RCON_PORT:=25576}"
@@ -45,8 +53,21 @@ windows_docker_available() {
 
 ps_quote() {
   local value="$1"
-  value="${value//\'/\'\'}"
-  printf "'%s'" "$value"
+  local quoted="'"
+  local char
+  local i
+
+  for ((i = 0; i < ${#value}; i++)); do
+    char="${value:i:1}"
+    if [[ "$char" == "'" ]]; then
+      quoted+="''"
+    else
+      quoted+="$char"
+    fi
+  done
+
+  quoted+="'"
+  printf "%s" "$quoted"
 }
 
 windows_compose() {
@@ -228,16 +249,45 @@ ensure_backup_dirs() {
   done
 }
 
+sed_replacement() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//&/\\&}"
+  value="${value//|/\\|}"
+  printf "%s" "$value"
+}
+
 render_template() {
   local source="$1"
   local target="$2"
+  local velocity_forwarding_secret velocity_online_mode velocity_force_key_authentication
+  local rcon_password mc_version server_brand_name server_brand_tagline
+  local server_brand_primary server_brand_muted server_brand_max_players server_brand_icon
+
+  velocity_forwarding_secret="$(sed_replacement "$VELOCITY_FORWARDING_SECRET")"
+  velocity_online_mode="$(sed_replacement "$VELOCITY_ONLINE_MODE")"
+  velocity_force_key_authentication="$(sed_replacement "$VELOCITY_FORCE_KEY_AUTHENTICATION")"
+  rcon_password="$(sed_replacement "$RCON_PASSWORD")"
+  mc_version="$(sed_replacement "$MC_VERSION")"
+  server_brand_name="$(sed_replacement "$SERVER_BRAND_NAME")"
+  server_brand_tagline="$(sed_replacement "$SERVER_BRAND_TAGLINE")"
+  server_brand_primary="$(sed_replacement "$SERVER_BRAND_PRIMARY")"
+  server_brand_muted="$(sed_replacement "$SERVER_BRAND_MUTED")"
+  server_brand_max_players="$(sed_replacement "$SERVER_BRAND_MAX_PLAYERS")"
+  server_brand_icon="$(sed_replacement "$SERVER_BRAND_ICON")"
 
   sed \
-    -e "s|{{VELOCITY_FORWARDING_SECRET}}|$VELOCITY_FORWARDING_SECRET|g" \
-    -e "s|{{VELOCITY_ONLINE_MODE}}|$VELOCITY_ONLINE_MODE|g" \
-    -e "s|{{VELOCITY_FORCE_KEY_AUTHENTICATION}}|$VELOCITY_FORCE_KEY_AUTHENTICATION|g" \
-    -e "s|{{RCON_PASSWORD}}|$RCON_PASSWORD|g" \
-    -e "s|{{MC_VERSION}}|$MC_VERSION|g" \
+    -e "s|{{VELOCITY_FORWARDING_SECRET}}|$velocity_forwarding_secret|g" \
+    -e "s|{{VELOCITY_ONLINE_MODE}}|$velocity_online_mode|g" \
+    -e "s|{{VELOCITY_FORCE_KEY_AUTHENTICATION}}|$velocity_force_key_authentication|g" \
+    -e "s|{{SERVER_BRAND_NAME}}|$server_brand_name|g" \
+    -e "s|{{SERVER_BRAND_TAGLINE}}|$server_brand_tagline|g" \
+    -e "s|{{SERVER_BRAND_PRIMARY}}|$server_brand_primary|g" \
+    -e "s|{{SERVER_BRAND_MUTED}}|$server_brand_muted|g" \
+    -e "s|{{SERVER_BRAND_MAX_PLAYERS}}|$server_brand_max_players|g" \
+    -e "s|{{SERVER_BRAND_ICON}}|$server_brand_icon|g" \
+    -e "s|{{RCON_PASSWORD}}|$rcon_password|g" \
+    -e "s|{{MC_VERSION}}|$mc_version|g" \
     "$source" | write_file_if_changed "$target"
 }
 

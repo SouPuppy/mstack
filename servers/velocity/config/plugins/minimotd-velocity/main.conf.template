@@ -1,0 +1,29 @@
+# MiniMOTD Main Configuration
+
+motds=[
+    {
+        line1="<{{SERVER_BRAND_PRIMARY}}><bold>{{SERVER_BRAND_NAME}}</bold>"
+        line2="<{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}} <dark_gray>|</dark_gray> <gray><online_players>/<max_players> online</gray>"
+        icon="{{SERVER_BRAND_ICON}}"
+    }
+]
+
+motd-enabled=true
+icon-enabled=true
+
+player-count-settings {
+    max-players-enabled=true
+    max-players={{SERVER_BRAND_MAX_PLAYERS}}
+    disable-player-list-hover=false
+    hide-player-count=false
+    fake-players {
+        fake-players-enabled=false
+        fake-players="25%"
+    }
+    just-x-more-settings {
+        just-x-more-enabled=false
+        x-value=3
+    }
+    allow-exceeding-maximum=false
+    servers=[]
+}

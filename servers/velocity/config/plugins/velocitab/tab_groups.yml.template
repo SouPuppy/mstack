@@ -3,9 +3,9 @@
 groups:
 - name: lobby
   headers:
-  - '<gold>Minecraft Network</gold>'
+  - "<{{SERVER_BRAND_PRIMARY}}>{{SERVER_BRAND_NAME}}"
   footers:
-  - '<gray>Online: %players_online%/%max_players_online%</gray>'
+  - "<{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}} <dark_gray>|</dark_gray> <gray>Online: %players_online%/%max_players_online%</gray>"
   format: '<gold>[Lobby]</gold> <white>%username%</white>'
   nametag:
     prefix: '<gold>[Lobby]</gold> '
@@ -24,9 +24,9 @@ groups:
   only_list_players_in_same_server: false
 - name: survival
   headers:
-  - '<gold>Minecraft Network</gold>'
+  - "<{{SERVER_BRAND_PRIMARY}}>{{SERVER_BRAND_NAME}}"
   footers:
-  - '<gray>Online: %players_online%/%max_players_online%</gray>'
+  - "<{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}} <dark_gray>|</dark_gray> <gray>Online: %players_online%/%max_players_online%</gray>"
   format: '<green>[Survival]</green> <white>%username%</white>'
   nametag:
     prefix: '<green>[Survival]</green> '
@@ -45,9 +45,9 @@ groups:
   only_list_players_in_same_server: false
 - name: creative
   headers:
-  - '<gold>Minecraft Network</gold>'
+  - "<{{SERVER_BRAND_PRIMARY}}>{{SERVER_BRAND_NAME}}"
   footers:
-  - '<gray>Online: %players_online%/%max_players_online%</gray>'
+  - "<{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}} <dark_gray>|</dark_gray> <gray>Online: %players_online%/%max_players_online%</gray>"
   format: '<aqua>[Creative]</aqua> <white>%username%</white>'
   nametag:
     prefix: '<aqua>[Creative]</aqua> '
@@ -66,9 +66,9 @@ groups:
   only_list_players_in_same_server: false
 - name: mirror
   headers:
-  - '<gold>Minecraft Network</gold>'
+  - "<{{SERVER_BRAND_PRIMARY}}>{{SERVER_BRAND_NAME}}"
   footers:
-  - '<gray>Online: %players_online%/%max_players_online%</gray>'
+  - "<{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}} <dark_gray>|</dark_gray> <gray>Online: %players_online%/%max_players_online%</gray>"
   format: '<light_purple>[Mirror]</light_purple> <white>%username%</white>'
   nametag:
     prefix: '<light_purple>[Mirror]</light_purple> '
@@ -87,9 +87,9 @@ groups:
   only_list_players_in_same_server: false
 - name: featured
   headers:
-  - '<gold>Minecraft Network</gold>'
+  - "<{{SERVER_BRAND_PRIMARY}}>{{SERVER_BRAND_NAME}}"
   footers:
-  - '<gray>Online: %players_online%/%max_players_online%</gray>'
+  - "<{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}} <dark_gray>|</dark_gray> <gray>Online: %players_online%/%max_players_online%</gray>"
   format: '<yellow>[Featured]</yellow> <white>%username%</white>'
   nametag:
     prefix: '<yellow>[Featured]</yellow> '
@@ -108,9 +108,9 @@ groups:
   only_list_players_in_same_server: false
 - name: default
   headers:
-  - '<gold>Minecraft Network</gold>'
+  - "<{{SERVER_BRAND_PRIMARY}}>{{SERVER_BRAND_NAME}}"
   footers:
-  - '<gray>Online: %players_online%/%max_players_online%</gray>'
+  - "<{{SERVER_BRAND_MUTED}}>{{SERVER_BRAND_TAGLINE}} <dark_gray>|</dark_gray> <gray>Online: %players_online%/%max_players_online%</gray>"
   format: '<gray>[%server%]</gray> <white>%username%</white>'
   nametag:
     prefix: '<gray>[%server%]</gray> '

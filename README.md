@@ -78,6 +78,7 @@ Velocity
     architecture.md
     operations.md
     persistence.md
+    branding.md
     lobby-portals.md
     network-chat-tab.md
     featured-worlds.md
@@ -217,6 +218,10 @@ Network chat is handled at the Velocity layer:
 ```
 
 The Velocity TAB list is handled by Velocitab and shows players across backend servers with server labels.
+
+Server list branding is controlled by `.env` values such as
+`SERVER_BRAND_NAME`, `SERVER_BRAND_TAGLINE`, and `SERVER_BRAND_ICON`. See
+`docs/branding.md`.
 
 ## Backups
 
