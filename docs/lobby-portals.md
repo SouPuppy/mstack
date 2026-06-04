@@ -28,7 +28,7 @@ Portal behavior:
 Rebuild physical portal frames and labels from the YAML definitions:
 
 ```bash
-./scripts/tools/lobby-portals.sh
+./scripts/setups/generate-portals.sh
 ```
 
 The return path is handled by Velocity:

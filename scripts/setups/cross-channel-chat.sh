@@ -29,6 +29,10 @@ docker run --rm \
       -processor com.velocitypowered.api.plugin.ap.PluginAnnotationProcessor \
       -d runtime/tmp/channel-chat-build/classes \
       $(find tools/velocity-channel-chat/src/main/java -name "*.java" | sort)
+    if [ -d i18n/channel-chat ]; then
+      mkdir -p runtime/tmp/channel-chat-build/classes/i18n
+      cp -a i18n/channel-chat runtime/tmp/channel-chat-build/classes/i18n/
+    fi
     jar cf artifacts/velocity/plugins/channel-chat-1.0.0.jar \
       -C runtime/tmp/channel-chat-build/classes .
     chown -R '"$(id -u):$(id -g)"' runtime/tmp/channel-chat-build artifacts/velocity/plugins/channel-chat-1.0.0.jar
