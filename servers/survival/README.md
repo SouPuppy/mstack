@@ -8,7 +8,7 @@ Runtime:
 - Carpet
 - Carpet Extra
 - Creeper no Break Blocks
-- Schematics-related support
+- Syncmatica and Servux for Litematica ecosystem support
 - Velocity forwarding through FabricProxy-Lite
 
 Do not install Bukkit or Paper plugins here.

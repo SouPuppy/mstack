@@ -1,0 +1,17 @@
+# Mirror Fabric mods
+#
+# Keep this aligned with survival unless mirror needs a test-only mod.
+
+fabric-api
+carpet
+carpet-extra
+fabricproxy-lite
+syncmatica
+servux
+creeper-no-break-blocks
+worldedit
+
+# Mirror is restored from survival backups but has Fabric WorldEdit available
+# for players who are explicitly placed in creative mode.
+# Survival itself must not install WorldEdit.
+# Put mod jars in artifacts/mirror/mods/.

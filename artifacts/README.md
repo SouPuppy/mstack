@@ -28,7 +28,7 @@ artifacts/
 
   creative/
     server.jar
-    plugins/
+    mods/
       *.jar
 
   featured/
@@ -37,7 +37,7 @@ artifacts/
       *.jar
 ```
 
-`scripts/ops/sync.sh` copies these artifacts into `runtime/data/<server>/`.
+`scripts/tools/sync.sh` copies these artifacts into `runtime/data/<server>/`.
 
 Use these server jar types:
 
@@ -45,5 +45,5 @@ Use these server jar types:
 - `lobby/server.jar`: Paper server jar.
 - `survival/server.jar`: Fabric server launcher jar.
 - `mirror/server.jar`: Fabric server launcher jar.
-- `creative/server.jar`: Paper server jar.
+- `creative/server.jar`: Fabric server launcher jar.
 - `featured/server.jar`: Paper or Folia server jar.

@@ -6,7 +6,9 @@ Current permission model:
 
 - Proxy commands run on Velocity and can be used from any backend server.
 - Vanilla admin commands require server OP level 4 unless a plugin grants the same permission.
-- LuckPerms is installed on `lobby` and `creative`, but the current admin path is still OP/RCON unless a LuckPerms group is explicitly created.
+- LuckPerms is installed on `lobby`, but the current admin path is still OP/RCON unless a LuckPerms group is explicitly created.
+- Fabric WorldEdit access on `creative` and `mirror` is gated by creative mode,
+  not by OP. OP still controls vanilla/admin commands.
 - `mirror` is a test copy of `survival`; it should be refreshed from survival backups instead of treated as a second permanent survival server.
 
 ## About `/god`
@@ -42,6 +44,11 @@ These are the commands normal players should know.
 | `/channel global` | Anywhere | Send chat to players across the whole Velocity network. |
 | `/channel local` | Anywhere | Send chat only to players on the same backend server. |
 | `/help` | Backend servers | Show commands available on the current backend server. Output depends on server and permissions. |
+
+Syncmatica/Litematica features on `survival`, `creative`, and `mirror` require
+client-side Litematica, MaLiLib, and Syncmatica. Players without those client
+mods can still join normally, but they cannot use placement sharing or related
+projection workflows.
 
 Lobby portals are also player-facing. They are not commands: walk into the portal in `lobby`.
 
@@ -127,7 +134,9 @@ Run a lobby backup after changing portal blocks, labels, or the lobby map:
 
 ### Creative: WorldEdit
 
-WorldEdit is installed on `creative`.
+Fabric WorldEdit is installed on `creative`. Players are forced into creative
+mode when they join this backend, so WorldEdit is available to creative players
+without OP.
 
 | Command | Purpose |
 | --- | --- |
@@ -141,6 +150,7 @@ WorldEdit is installed on `creative`.
 | `//paste` | Paste the copied clipboard. |
 | `//schem save <name>` | Save a schematic. |
 | `//schem load <name>` | Load a schematic. |
+| `//schem list` | List available schematics. |
 
 WorldEdit can damage a world quickly. Take a backup before large edits:
 
@@ -148,24 +158,30 @@ WorldEdit can damage a world quickly. Take a backup before large edits:
 ./scripts/tools/backup.sh creative
 ```
 
-### Creative: WorldGuard
+### Mirror: WorldEdit
 
-WorldGuard is installed on `creative`.
+Fabric WorldEdit is installed on `mirror` for test edits only. `mirror` starts
+players in survival mode, so a non-OP survival-mode player should not be able
+to use WorldEdit. After an admin switches that player to creative mode,
+WorldEdit commands such as `//wand` and `//schem list` are available without
+granting OP.
 
-| Command | Purpose |
-| --- | --- |
-| `/rg define <region>` | Create a region from the current WorldEdit selection. |
-| `/rg info <region>` | Show region details. |
-| `/rg flag <region> <flag> <value>` | Set a region flag. |
-| `/rg addmember <region> <player>` | Add a member to a region. |
-| `/rg removemember <region> <player>` | Remove a member from a region. |
-| `/rg addowner <region> <player>` | Add a region owner. |
-| `/rg removeowner <region> <player>` | Remove a region owner. |
-| `/rg remove <region>` | Delete a region. |
+Use vanilla admin commands to switch modes:
+
+```mcfunction
+/gamemode creative <player>
+/gamemode survival <player>
+```
+
+Take a mirror backup before large test edits:
+
+```bash
+./scripts/tools/backup.sh mirror
+```
 
 ### LuckPerms
 
-LuckPerms is installed on `lobby` and `creative`.
+LuckPerms is installed on `lobby`.
 
 Use LuckPerms when you want permission groups instead of raw OP.
 
@@ -203,15 +219,15 @@ Run these from `/srv/minecraft`.
 After editing `servers/<server>/config`, sync it into runtime:
 
 ```bash
-./scripts/dev/sync.sh <server>
-./scripts/dev/sync.sh all
+./scripts/tools/sync.sh <server>
+./scripts/tools/sync.sh all
 ```
 
 Examples:
 
 ```bash
-./scripts/dev/sync.sh lobby
-./scripts/dev/sync.sh velocity
+./scripts/tools/sync.sh lobby
+./scripts/tools/sync.sh velocity
 ```
 
 Restart a service after config changes that require restart:

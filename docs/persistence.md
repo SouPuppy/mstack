@@ -20,7 +20,7 @@ Paper/Fabric settings, lobby portal definitions, and operational scripts.
 
 Do not hand-maintain these files under `runtime/data` as the source of truth.
 If runtime config is changed during an emergency, copy the intended change back
-to `servers/<server>/config` and run `./scripts/ops/sync.sh <server>`.
+to `servers/<server>/config` and run `./scripts/tools/sync.sh <server>`.
 
 ## Live State
 

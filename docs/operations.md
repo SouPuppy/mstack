@@ -24,10 +24,10 @@ Disable color when writing output to logs:
 Daily operations are designed to be safe to repeat:
 
 - `scripts/tools/fetch.sh` skips matching local artifacts and only downloads missing or changed files.
-- `scripts/ops/sync.sh all` copies changed files only, keeps generated config directories, and removes stale top-level plugin/mod jars only after replacement jars are copied successfully.
-- `scripts/ops/build.sh` and `scripts/ops/up.sh` can be rerun to converge the Compose stack.
-- `scripts/ops/down.sh` can be rerun when the stack is already stopped.
-- `scripts/ops/bootstrap.sh` can be rerun; it fetches, builds, syncs, and diagnoses again.
+- `scripts/tools/sync.sh all` copies changed files only, keeps generated config directories, and removes stale top-level plugin/mod jars only after replacement jars are copied successfully.
+- `scripts/dev/build.sh` and `scripts/dev/up.sh` can be rerun to converge the Compose stack.
+- `scripts/dev/down.sh` can be rerun when the stack is already stopped.
+- `scripts/dev/bootstrap.sh` can be rerun; it fetches, builds, syncs, and diagnoses again.
 
 State-changing tools are repeat-safe but intentionally create new history:
 
@@ -60,7 +60,7 @@ Place plugin and mod jars locally:
 artifacts/lobby/plugins/
 artifacts/survival/mods/
 artifacts/mirror/mods/
-artifacts/creative/plugins/
+artifacts/creative/mods/
 artifacts/featured/plugins/
 ```
 
@@ -97,13 +97,13 @@ Show skipped download entries too:
 Apply artifacts and config into runtime directories:
 
 ```bash
-./scripts/ops/sync.sh all
+./scripts/tools/sync.sh all
 ```
 
 Build the local Java runner image:
 
 ```bash
-./scripts/ops/build.sh
+./scripts/dev/build.sh
 ```
 
 The local Docker image is built from `docker/java-runner/`. By default it uses:
@@ -117,7 +117,7 @@ If Docker Hub access is unreliable, import or mirror that base image and change 
 Run the full first-time bootstrap flow:
 
 ```bash
-./scripts/ops/bootstrap.sh
+./scripts/dev/bootstrap.sh
 ```
 
 This fetches artifacts, builds the local image, syncs runtime files, and runs diagnostics.
@@ -125,7 +125,7 @@ This fetches artifacts, builds the local image, syncs runtime files, and runs di
 ## Start Core Services
 
 ```bash
-./scripts/ops/up.sh
+./scripts/dev/up.sh
 ```
 
 Starts:

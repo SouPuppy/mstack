@@ -38,15 +38,18 @@ DEFAULT_FABRIC_MODS = [
     "fabricproxy-lite",
     "syncmatica",
     "servux",
+    "creeper-no-break-blocks",
+]
+DEFAULT_CREATIVE_MODS = [
+    "fabric-api",
+    "fabricproxy-lite",
+    "syncmatica",
+    "servux",
+    "worldedit",
 ]
 DEFAULT_LOBBY_PLUGINS = [
     "luckperms",
     "minimotd",
-]
-DEFAULT_CREATIVE_PLUGINS = [
-    "luckperms",
-    "worldedit",
-    "worldguard",
 ]
 DEFAULT_VELOCITY_PLUGINS: list[str] = []
 
@@ -492,20 +495,7 @@ def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set
             retries=args.retries,
         ),
     )
-    add_job(
-        "creative",
-        "server",
-        "paper",
-        lambda: paper_server_task(
-            "creative",
-            "paper",
-            ARTIFACTS / "creative" / "server.jar",
-            MC_VERSION,
-            timeout=args.timeout,
-            retries=args.retries,
-        ),
-    )
-    for server in ("survival", "mirror"):
+    for server in ("survival", "mirror", "creative"):
         add_job(
             server,
             "server",
@@ -516,6 +506,7 @@ def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set
     server_mods = {
         "survival": configured_projects("survival", "mods", DEFAULT_FABRIC_MODS),
         "mirror": configured_projects("mirror", "mods", configured_projects("survival", "mods", DEFAULT_FABRIC_MODS)),
+        "creative": configured_projects("creative", "mods", DEFAULT_CREATIVE_MODS),
     }
     for server, slugs in server_mods.items():
         group = f"{server}/mods"
@@ -564,7 +555,6 @@ def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set
 
     server_plugins = {
         "lobby": configured_projects("lobby", "plugins", DEFAULT_LOBBY_PLUGINS),
-        "creative": configured_projects("creative", "plugins", DEFAULT_CREATIVE_PLUGINS),
         "featured": configured_projects("featured", "plugins", []),
     }
     for server, slugs in server_plugins.items():
@@ -996,7 +986,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--plan-only",
+        "--dry-run",
         action="store_true",
+        dest="plan_only",
         help="resolve and print the artifact plan without downloading",
     )
     parser.add_argument(

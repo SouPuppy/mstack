@@ -3,6 +3,8 @@
 runtime/data/
 runtime/logs/
 runtime/tmp/
+runtime/featured-profile
+.temp/
 
 *.tar.gz
 *.zip

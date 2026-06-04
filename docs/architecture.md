@@ -12,7 +12,7 @@ The Docker image is intentionally small and local. It only provides Java and a g
 | `lobby` | Paper | Sky-island portal lobby |
 | `survival` | Fabric | Technical survival server |
 | `mirror` | Fabric | Test mirror restored from survival backups |
-| `creative` | Paper | Creative building, redstone, WorldEdit, and void overworld/nether/end |
+| `creative` | Fabric | Creative building, Syncmatica/Litematica support, Fabric WorldEdit, and void overworld/nether/end |
 | `featured` | Paper/Folia | Rotating limited-time gameplay slot |
 
 ## Boundaries
@@ -62,7 +62,7 @@ servers/<name>/config -> runtime/data/<name>
 artifacts/<name>       -> runtime/data/<name>
 ```
 
-Files ending in `.template` are rendered by `./scripts/ops/sync.sh`.
+Files ending in `.template` are rendered by `./scripts/tools/sync.sh`.
 
 This keeps secrets out of Git while still keeping the server layout reproducible.
 

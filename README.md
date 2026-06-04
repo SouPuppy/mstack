@@ -10,7 +10,7 @@ Velocity
   -> lobby      Paper, sky-island lobby with portals
   -> survival   Fabric, technical survival
   -> mirror     Fabric, test mirror restored from survival backups
-  -> creative   Paper, creative building and redstone testing
+  -> creative   Fabric, creative building, Syncmatica, and WorldEdit
   -> featured   Paper/Folia, rotating limited-time gameplay
 ```
 
@@ -59,16 +59,16 @@ Velocity
   scripts/
     _lib/
       common.sh
-    ops/
+    dev/
       bootstrap.sh
       build.sh
       up.sh
       down.sh
-      sync.sh
     utils/
       diagnose.sh
     tools/
       fetch.sh
+      sync.sh
       backup.sh
       restore.sh
       mirror.sh
@@ -127,13 +127,13 @@ Or fetch the default artifacts:
 
 ```bash
 ./scripts/tools/fetch.sh
-./scripts/ops/sync.sh all
+./scripts/tools/sync.sh all
 ```
 
 Or run the full bootstrap flow:
 
 ```bash
-./scripts/ops/bootstrap.sh
+./scripts/dev/bootstrap.sh
 ```
 
 Optional servers use:
@@ -149,7 +149,7 @@ Plugin and mod jars go under:
 artifacts/lobby/plugins/
 artifacts/survival/mods/
 artifacts/mirror/mods/
-artifacts/creative/plugins/
+artifacts/creative/mods/
 artifacts/featured/plugins/
 ```
 
@@ -162,13 +162,13 @@ Validate the scaffold:
 Build the local Java runner image:
 
 ```bash
-./scripts/ops/build.sh
+./scripts/dev/build.sh
 ```
 
 Start the core network:
 
 ```bash
-./scripts/ops/up.sh
+./scripts/dev/up.sh
 ```
 
 These operation scripts are safe to rerun. Fetch skips existing artifacts, sync only updates changed files, and restore-style tools validate sources before replacing runtime data.
@@ -262,7 +262,7 @@ To migrate to another machine:
 4. Copy `runtime/data/`, or restore data from `/mnt/d/Backups/minecraft`.
 5. Mount or copy `/mnt/d/Backups/minecraft`.
 6. Run `./scripts/utils/diagnose.sh`.
-7. Run `./scripts/ops/up.sh`.
+7. Run `./scripts/dev/up.sh`.
 
 ## Notes
 

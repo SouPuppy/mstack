@@ -6,6 +6,7 @@ rcon.port=25575
 rcon.password={{RCON_PASSWORD}}
 spawn-protection=0
 gamemode=creative
+force-gamemode=true
 difficulty=peaceful
 level-name=world
 level-type=minecraft\:flat

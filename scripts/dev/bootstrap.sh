@@ -13,11 +13,11 @@ echo "bootstrap: fetch artifacts"
 
 echo
 echo "bootstrap: build local Java runner image"
-"$PROJECT_ROOT/scripts/ops/build.sh"
+"$PROJECT_ROOT/scripts/dev/build.sh"
 
 echo
 echo "bootstrap: sync configuration and artifacts"
-"$PROJECT_ROOT/scripts/ops/sync.sh" all
+"$PROJECT_ROOT/scripts/tools/sync.sh" all
 
 echo
 echo "bootstrap: run diagnostics"

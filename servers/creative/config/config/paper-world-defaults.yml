@@ -1,5 +1,0 @@
-chunks:
-  auto-save-interval: default
-spawn:
-  keep-spawn-loaded: true
-  keep-spawn-loaded-range: 2

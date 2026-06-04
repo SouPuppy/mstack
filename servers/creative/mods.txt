@@ -1,0 +1,12 @@
+# Creative Fabric mods
+
+fabric-api
+fabricproxy-lite
+syncmatica
+servux
+worldedit
+
+# Syncmatica and Servux provide server-side support for the Litematica ecosystem.
+# WorldEdit here is the Fabric build, not the Bukkit/Paper plugin.
+# Do not add plot plugins or WorldGuard to creative.
+# Put mod jars in artifacts/creative/mods/.

@@ -10,6 +10,7 @@ ENV_FILE="${ENV_FILE:-$PROJECT_ROOT/.env}"
 SERVERS=(velocity lobby survival mirror creative featured)
 BACKUP_SERVERS=(lobby survival mirror creative featured)
 CORE_SERVERS=(velocity lobby survival creative)
+FEATURED_PROFILE_FILE="${FEATURED_PROFILE_FILE:-$PROJECT_ROOT/runtime/featured-profile}"
 
 load_env() {
   if [[ -f "$ENV_FILE" ]]; then
@@ -233,6 +234,42 @@ is_backup_server() {
   return 1
 }
 
+normalize_featured_profile() {
+  local profile="$1"
+
+  [[ -n "$profile" ]] || profile="featured"
+  if [[ "$profile" != "featured" && "$profile" != featured-* ]]; then
+    profile="featured-$profile"
+  fi
+
+  if [[ ! "$profile" =~ ^featured(-[A-Za-z0-9._-]+)?$ ]]; then
+    die "invalid featured profile: $profile"
+  fi
+
+  printf "%s\n" "$profile"
+}
+
+active_featured_profile() {
+  local profile="${FEATURED_PROFILE:-}"
+
+  if [[ -z "$profile" && -f "$FEATURED_PROFILE_FILE" ]]; then
+    IFS= read -r profile < "$FEATURED_PROFILE_FILE" || true
+  fi
+
+  normalize_featured_profile "${profile:-featured}"
+}
+
+featured_profile_exists() {
+  local profile="$1"
+
+  [[ "$profile" == "featured" ]] && return 0
+  [[ -d "$PROJECT_ROOT/servers/$profile" ]] && return 0
+  [[ -d "$PROJECT_ROOT/artifacts/$profile" ]] && return 0
+  [[ -d "$PROJECT_ROOT/runtime/data/$profile" ]] && return 0
+
+  return 1
+}
+
 ensure_runtime_dirs() {
   local server
   mkdir -p "$PROJECT_ROOT/runtime/data" "$PROJECT_ROOT/runtime/logs" "$PROJECT_ROOT/runtime/tmp"
@@ -363,13 +400,21 @@ copy_artifact_tree() {
 
 sync_server_config() {
   local server="$1"
+  local source_server="$server"
   is_known_server "$server" || die "unknown server: $server"
 
   load_env
   ensure_runtime_dirs
 
-  copy_config_tree "$PROJECT_ROOT/servers/$server/config" "$PROJECT_ROOT/runtime/data/$server"
-  copy_artifact_tree "$PROJECT_ROOT/artifacts/$server" "$PROJECT_ROOT/runtime/data/$server"
+  if [[ "$server" == "featured" ]]; then
+    source_server="$(active_featured_profile)"
+    if ! featured_profile_exists "$source_server"; then
+      die "unknown featured profile: $source_server"
+    fi
+  fi
+
+  copy_config_tree "$PROJECT_ROOT/servers/$source_server/config" "$PROJECT_ROOT/runtime/data/$server"
+  copy_artifact_tree "$PROJECT_ROOT/artifacts/$source_server" "$PROJECT_ROOT/runtime/data/$server"
 
   if [[ "$server" == "mirror" ]]; then
     copy_config_tree "$PROJECT_ROOT/servers/mirror/config-overrides" "$PROJECT_ROOT/runtime/data/mirror"
