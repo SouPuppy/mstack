@@ -79,6 +79,18 @@ If Grafana runs in another Docker network, connect that container/network to
 this host-local Prometheus endpoint or proxy it explicitly from your Grafana
 stack. Do not expose Minecraft exporter ports publicly.
 
+The Minecraft Grafana dashboard source lives in this project:
+
+```text
+monitoring/grafana/dashboards/minecraft-overview.json
+```
+
+Sync it to the local Grafana stack and reload dashboard provisioning:
+
+```bash
+./scripts/tools/sync-grafana-dashboard.sh
+```
+
 ## Verify
 
 Prometheus readiness:
