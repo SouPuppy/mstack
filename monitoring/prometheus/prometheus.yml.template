@@ -8,6 +8,13 @@ scrape_configs:
       - targets:
           - localhost:9090
 
+  - job_name: node
+    static_configs:
+      - targets:
+          - node-exporter:9100
+        labels:
+          server: host
+
   - job_name: minecraft-fabric
     metrics_path: /metrics
     static_configs:

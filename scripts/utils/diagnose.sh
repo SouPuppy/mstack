@@ -476,10 +476,13 @@ check_monitoring() {
     if ! grep -Fxq "prometheus" <<< "$services"; then
       missing+=("compose prometheus service")
     fi
+    if ! grep -Fxq "node-exporter" <<< "$services"; then
+      missing+=("compose node-exporter service")
+    fi
   fi
 
   if [[ "${#missing[@]}" -eq 0 ]]; then
-    ok "Monitor" "Prometheus service and exporter dependencies are declared"
+    ok "Monitor" "Prometheus, node exporter, and Minecraft exporter dependencies are declared"
   else
     bad "Monitor" "missing: $(join_items "${missing[@]}")"
   fi

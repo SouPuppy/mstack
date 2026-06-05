@@ -14,4 +14,4 @@ for server in "${CORE_SERVERS[@]}"; do
 done
 sync_monitoring_config
 
-compose up -d --build "${CORE_SERVERS[@]}" prometheus
+compose up -d --build "${CORE_SERVERS[@]}" prometheus node-exporter

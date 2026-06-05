@@ -16,6 +16,11 @@ Velocity remains the only public service port. The Minecraft exporter ports are
 not published to the host; Prometheus reaches them over the internal `mcnet`
 Docker network.
 
+Node Exporter runs as the `node-exporter` Compose service on the same internal
+network. It is not published to the host; Prometheus scrapes it at
+`node-exporter:9100` with `job="node"` to collect host CPU, load, memory,
+disk I/O, and network metrics for Grafana.
+
 The default container user is `PROMETHEUS_USER=0:0` so the official Prometheus
 image can write to the bind-mounted `runtime/data/prometheus` directory without
 host-side ownership changes. Override it in `.env` if you pre-create that
@@ -92,6 +97,11 @@ Useful metrics to check in Prometheus:
 
 ```text
 up
+node_cpu_seconds_total
+node_load1
+node_memory_MemAvailable_bytes
+node_disk_read_bytes_total
+node_network_receive_bytes_total
 minecraft_players_online
 minecraft_loaded_chunks
 minecraft_entities
