@@ -52,6 +52,7 @@ services:
     container_name: mc-survival
     ports:
       - "127.0.0.1:${SURVIVAL_RCON_PORT:-25576}:25575"
+      - "127.0.0.1:${SURVIVAL_BLUEMAP_PORT:-8100}:8100"
     environment:
       TZ: "${TZ:-Asia/Shanghai}"
       SERVER_JAR: server.jar

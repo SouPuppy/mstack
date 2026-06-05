@@ -137,6 +137,37 @@ survival
 creative
 ```
 
+## Survival BlueMap
+
+The survival server runs BlueMap as a server-side Fabric mod. It renders a
+shared browser map from the server world; players do not need a client map mod
+to view it.
+
+BlueMap is exposed on localhost only by default:
+
+```text
+127.0.0.1:${SURVIVAL_BLUEMAP_PORT:-8100} -> survival:8100
+```
+
+After fetching and syncing artifacts, start or restart the survival service:
+
+```bash
+./scripts/tools/fetch.sh
+./scripts/tools/sync.sh survival
+docker compose --env-file .env -f compose.yml up -d survival
+```
+
+Open the local map:
+
+```text
+http://127.0.0.1:8100/
+```
+
+Use a reverse proxy or tunnel if the map should be reachable by players outside
+the host. Avoid publishing BlueMap directly unless the intended audience and
+firewall rules are clear. The first render can use noticeable CPU and disk I/O;
+the default config keeps BlueMap rendering conservative.
+
 ## Optional Services
 
 Start the survival mirror:

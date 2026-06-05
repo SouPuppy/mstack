@@ -9,10 +9,12 @@ servux
 creeper-no-break-blocks
 fabricexporter
 spark
+bluemap
 
 # Client-side schematics are expected to use the Litematica ecosystem.
 # Server-side support should stay limited to sharing/syncing and technical utility.
 # Creeper no Break Blocks prevents creepers from destroying blocks while
 # keeping entity damage and TNT block damage enabled.
 # FabricExporter exposes Prometheus metrics; Spark supplies TPS/MSPT metrics.
+# BlueMap serves the shared survival web map from the server.
 # Put mod jars in artifacts/survival/mods/.
