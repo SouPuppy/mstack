@@ -12,6 +12,9 @@ if [[ "$target" == "all" ]]; then
   for server in "${SERVERS[@]}"; do
     sync_server_config "$server"
   done
+  sync_monitoring_config
+elif [[ "$target" == "monitoring" || "$target" == "prometheus" ]]; then
+  sync_monitoring_config
 else
   sync_server_config "$target"
 fi

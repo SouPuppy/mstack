@@ -78,6 +78,7 @@ Velocity
     architecture.md
     operations.md
     persistence.md
+    monitoring.md
     branding.md
     lobby-portals.md
     network-chat-tab.md
@@ -180,6 +181,7 @@ velocity
 lobby
 survival
 creative
+prometheus
 ```
 
 Optional servers are started separately:
@@ -188,6 +190,9 @@ Optional servers are started separately:
 docker compose --profile test up -d mirror
 docker compose --profile featured up -d featured
 ```
+
+Prometheus is local-only on `127.0.0.1:9090` by default. Use it as the
+Prometheus data source from your existing Grafana. See `docs/monitoring.md`.
 
 ## Navigation
 

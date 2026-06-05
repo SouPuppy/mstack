@@ -3,5 +3,7 @@
 luckperms
 minimotd
 advanced-portals
+github:sladkoff/minecraft-prometheus-exporter@v3.1.2
 
 # Portal switching uses Advanced Portals bungee tags through Velocity.
+# Prometheus Exporter exposes Paper metrics on the internal Docker network.

@@ -4,4 +4,6 @@
 #
 # Keep the Velocity service name as "featured" even when the mode changes.
 # If a mode becomes permanent, promote it through a separate architecture change.
+github:sladkoff/minecraft-prometheus-exporter@v3.1.2
+
 # Put plugin jars in artifacts/featured/plugins/.

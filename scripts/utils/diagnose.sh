@@ -433,6 +433,64 @@ check_artifacts() {
   fi
 }
 
+project_file_has_entry() {
+  local file="$1"
+  local entry="$2"
+
+  [[ -f "$file" ]] || return 1
+  awk -v entry="$entry" '
+    {
+      line = $0
+      sub(/[[:space:]]*#.*/, "", line)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+      if (line == entry || index(line, entry "@") == 1) {
+        found = 1
+      }
+    }
+    END { exit found ? 0 : 1 }
+  ' "$file"
+}
+
+check_monitoring() {
+  local missing=()
+  local unsynced=()
+  local services
+  local server
+
+  [[ -f "$PROJECT_ROOT/monitoring/prometheus/prometheus.yml.template" ]] || missing+=("monitoring/prometheus/prometheus.yml.template")
+  [[ -f "$PROJECT_ROOT/runtime/config/prometheus/prometheus.yml" ]] || unsynced+=("runtime/config/prometheus/prometheus.yml")
+  [[ -d "$PROJECT_ROOT/runtime/data/prometheus" ]] || unsynced+=("runtime/data/prometheus")
+
+  for server in survival mirror creative; do
+    project_file_has_entry "$PROJECT_ROOT/servers/$server/mods.txt" "fabricexporter" || missing+=("$server fabricexporter")
+    project_file_has_entry "$PROJECT_ROOT/servers/$server/mods.txt" "spark" || missing+=("$server spark")
+  done
+
+  for server in lobby featured; do
+    project_file_has_entry "$PROJECT_ROOT/servers/$server/plugins.txt" "github:sladkoff/minecraft-prometheus-exporter" \
+      || missing+=("$server minecraft-prometheus-exporter")
+  done
+
+  if [[ "$compose_ok" -eq 1 ]]; then
+    services="$(compose --profile test --profile featured config --services 2>/dev/null || true)"
+    if ! grep -Fxq "prometheus" <<< "$services"; then
+      missing+=("compose prometheus service")
+    fi
+  fi
+
+  if [[ "${#missing[@]}" -eq 0 ]]; then
+    ok "Monitor" "Prometheus service and exporter dependencies are declared"
+  else
+    bad "Monitor" "missing: $(join_items "${missing[@]}")"
+  fi
+
+  if [[ "${#unsynced[@]}" -eq 0 ]]; then
+    ok "Monitor" "Prometheus runtime config is synced"
+  else
+    warn_row "Monitor" "run scripts/tools/sync.sh monitoring; missing: $(join_items "${unsynced[@]}")"
+  fi
+}
+
 check_compose() {
   local public_count
 
@@ -660,6 +718,7 @@ check_backups
 check_runtime_dirs
 check_artifacts
 check_compose
+check_monitoring
 show_storage
 show_services
 

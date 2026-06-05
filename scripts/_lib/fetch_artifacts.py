@@ -94,6 +94,14 @@ class ResolveJob:
         return f"{self.server}/{self.category}/{self.name}"
 
 
+@dataclass(frozen=True)
+class GitHubReleaseSpec:
+    owner: str
+    repo: str
+    tag: str
+    asset: str | None = None
+
+
 @dataclass
 class ResolveResult:
     job: ResolveJob
@@ -249,6 +257,19 @@ def read_project_file(path: Path) -> list[str]:
     return projects
 
 
+def split_modrinth_entry(entry: str) -> tuple[str, str | None]:
+    slug, separator, version_selector = entry.partition("@")
+    slug = slug.strip()
+    version_selector = version_selector.strip()
+
+    if not slug:
+        raise RuntimeError(f"empty Modrinth project entry: {entry!r}")
+    if separator and not version_selector:
+        raise RuntimeError(f"missing Modrinth version selector: {entry!r}")
+
+    return slug, version_selector or None
+
+
 def configured_projects(server: str, kind: str, fallback: list[str]) -> list[str]:
     env_name = f"{server.upper()}_MODRINTH_PROJECTS"
     env_value = os.environ.get(env_name)
@@ -395,28 +416,63 @@ def modrinth_versions(slug: str, loaders: list[str], game_version: str, *, timeo
     )
 
 
-def choose_modrinth_file(
-    slug: str,
-    loaders: list[str],
-    game_version: str,
-    *,
-    timeout: int,
-    retries: int,
-) -> tuple[str, str, str, int | None]:
-    versions = modrinth_versions(slug, loaders, game_version, timeout=timeout, retries=retries)
-    if not versions:
-        raise RuntimeError(f"no Modrinth versions for {slug} {loaders} {game_version}")
+def modrinth_version_by_id(version_id: str, *, timeout: int, retries: int):
+    try:
+        return get_json(f"https://api.modrinth.com/v2/version/{version_id}", timeout=timeout, retries=retries)
+    except urllib.error.HTTPError as exc:
+        if exc.code in {400, 404}:
+            return None
+        raise
 
-    releases = [item for item in versions if item.get("version_type") == "release"]
-    version = (releases or versions)[0]
+
+def verify_modrinth_version(slug: str, version, loaders: list[str], *, timeout: int, retries: int) -> None:
+    version_loaders = set(version.get("loaders") or [])
+    if not version_loaders.intersection(loaders):
+        raise RuntimeError(
+            f"Modrinth version {version.get('id')} for {slug} has loaders "
+            f"{sorted(version_loaders)}, expected one of {loaders}"
+        )
+
+    project = get_json(f"https://api.modrinth.com/v2/project/{slug}", timeout=timeout, retries=retries)
+    if version.get("project_id") != project.get("id"):
+        raise RuntimeError(f"Modrinth version {version.get('id')} does not belong to project {slug}")
+
+
+def choose_modrinth_file_from_version(version) -> tuple[str, str, str, int | None]:
     files = version["files"]
     primary = next((item for item in files if item.get("primary")), files[0])
+    version_number = version.get("version_number") or version.get("id") or ""
     return (
-        version["version_number"],
+        version_number,
         primary["filename"],
         primary["url"],
         primary.get("size"),
     )
+
+
+def choose_modrinth_file(
+    slug: str,
+    loaders: list[str],
+    game_version: str,
+    version_selector: str | None = None,
+    *,
+    timeout: int,
+    retries: int,
+) -> tuple[str, str, str, int | None]:
+    if version_selector:
+        version = modrinth_version_by_id(version_selector, timeout=timeout, retries=retries)
+        if version is not None:
+            verify_modrinth_version(slug, version, loaders, timeout=timeout, retries=retries)
+            return choose_modrinth_file_from_version(version)
+
+    resolved_game_version = version_selector or game_version
+    versions = modrinth_versions(slug, loaders, resolved_game_version, timeout=timeout, retries=retries)
+    if not versions:
+        raise RuntimeError(f"no Modrinth versions for {slug} {loaders} {resolved_game_version}")
+
+    releases = [item for item in versions if item.get("version_type") == "release"]
+    version = (releases or versions)[0]
+    return choose_modrinth_file_from_version(version)
 
 
 def modrinth_task(
@@ -425,6 +481,7 @@ def modrinth_task(
     slug: str,
     dest_dir: Path,
     loaders: list[str],
+    version_selector: str | None = None,
     *,
     timeout: int,
     retries: int,
@@ -433,6 +490,7 @@ def modrinth_task(
         slug,
         loaders,
         MC_VERSION,
+        version_selector,
         timeout=timeout,
         retries=retries,
     )
@@ -460,6 +518,83 @@ def local_artifact_entry(slug: str) -> str | None:
     if not name.endswith(".jar"):
         raise RuntimeError(f"local artifact entry must end with .jar: {slug}")
     return name
+
+
+def github_release_entry(entry: str) -> GitHubReleaseSpec | None:
+    prefix = "github:"
+    if not entry.startswith(prefix):
+        return None
+
+    value = entry[len(prefix) :].strip()
+    asset: str | None = None
+    if "#" in value:
+        value, asset = value.split("#", 1)
+        asset = asset.strip() or None
+
+    repo_ref, separator, tag = value.partition("@")
+    if not separator or not tag.strip():
+        raise RuntimeError(f"GitHub artifact entry must include a release tag: {entry}")
+
+    parts = [part.strip() for part in repo_ref.split("/", 1)]
+    if len(parts) != 2 or not all(parts):
+        raise RuntimeError(f"GitHub artifact entry must use owner/repo: {entry}")
+
+    return GitHubReleaseSpec(owner=parts[0], repo=parts[1], tag=tag.strip(), asset=asset)
+
+
+def github_release(spec: GitHubReleaseSpec, *, timeout: int, retries: int):
+    if spec.tag == "latest":
+        url = f"https://api.github.com/repos/{spec.owner}/{spec.repo}/releases/latest"
+    else:
+        tag = urllib.parse.quote(spec.tag, safe="")
+        url = f"https://api.github.com/repos/{spec.owner}/{spec.repo}/releases/tags/{tag}"
+    return get_json(url, timeout=timeout, retries=retries)
+
+
+def choose_github_release_asset(spec: GitHubReleaseSpec, release) -> tuple[str, str, str, int | None]:
+    assets = release.get("assets") or []
+    if spec.asset:
+        matches = [asset for asset in assets if asset.get("name") == spec.asset]
+    else:
+        matches = [asset for asset in assets if str(asset.get("name", "")).endswith(".jar")]
+
+    if not matches:
+        wanted = spec.asset or "*.jar"
+        raise RuntimeError(f"no GitHub release asset {wanted} for {spec.owner}/{spec.repo}@{spec.tag}")
+    if len(matches) > 1 and spec.asset is None:
+        names = ", ".join(str(asset.get("name")) for asset in matches)
+        raise RuntimeError(f"multiple jar assets for {spec.owner}/{spec.repo}@{spec.tag}: {names}")
+
+    asset = matches[0]
+    return (
+        release.get("tag_name") or spec.tag,
+        asset["name"],
+        asset["browser_download_url"],
+        asset.get("size"),
+    )
+
+
+def github_release_task(
+    server: str,
+    category: str,
+    spec: GitHubReleaseSpec,
+    dest_dir: Path,
+    *,
+    timeout: int,
+    retries: int,
+) -> DownloadTask:
+    release = github_release(spec, timeout=timeout, retries=retries)
+    version, filename, url, size = choose_github_release_asset(spec, release)
+    return DownloadTask(
+        server=server,
+        category=category,
+        name=spec.repo,
+        version=version,
+        url=url,
+        dest=dest_dir / filename,
+        group=f"{server}/{category}",
+        size=size,
+    )
 
 
 def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set[Path]]]:
@@ -512,17 +647,36 @@ def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set
         group = f"{server}/mods"
         cleanup_groups[group] = set()
         dest_dir = ARTIFACTS / server / "mods"
-        for slug in slugs:
+        for entry in slugs:
+            github_spec = github_release_entry(entry)
+            if github_spec is not None:
+                add_job(
+                    server,
+                    "mods",
+                    entry,
+                    lambda server=server, github_spec=github_spec, dest_dir=dest_dir: github_release_task(
+                        server,
+                        "mods",
+                        github_spec,
+                        dest_dir,
+                        timeout=args.timeout,
+                        retries=args.retries,
+                    ),
+                )
+                continue
+
+            slug, version_selector = split_modrinth_entry(entry)
             add_job(
                 server,
                 "mods",
-                slug,
-                lambda server=server, slug=slug, dest_dir=dest_dir: modrinth_task(
+                entry,
+                lambda server=server, slug=slug, version_selector=version_selector, dest_dir=dest_dir: modrinth_task(
                     server,
                     "mods",
                     slug,
                     dest_dir,
                     ["fabric"],
+                    version_selector,
                     timeout=args.timeout,
                     retries=args.retries,
                 ),
@@ -533,21 +687,40 @@ def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set
         group = "velocity/plugins"
         cleanup_groups[group] = set()
         dest_dir = ARTIFACTS / "velocity" / "plugins"
-        for slug in velocity_plugins:
-            local_name = local_artifact_entry(slug)
+        for entry in velocity_plugins:
+            local_name = local_artifact_entry(entry)
             if local_name is not None:
                 cleanup_groups[group].add(dest_dir / local_name)
                 continue
+            github_spec = github_release_entry(entry)
+            if github_spec is not None:
+                add_job(
+                    "velocity",
+                    "plugins",
+                    entry,
+                    lambda github_spec=github_spec, dest_dir=dest_dir: github_release_task(
+                        "velocity",
+                        "plugins",
+                        github_spec,
+                        dest_dir,
+                        timeout=args.timeout,
+                        retries=args.retries,
+                    ),
+                )
+                continue
+
+            slug, version_selector = split_modrinth_entry(entry)
             add_job(
                 "velocity",
                 "plugins",
-                slug,
-                lambda slug=slug, dest_dir=dest_dir: modrinth_task(
+                entry,
+                lambda slug=slug, version_selector=version_selector, dest_dir=dest_dir: modrinth_task(
                     "velocity",
                     "plugins",
                     slug,
                     dest_dir,
                     ["velocity"],
+                    version_selector,
                     timeout=args.timeout,
                     retries=args.retries,
                 ),
@@ -563,17 +736,36 @@ def make_jobs(args: argparse.Namespace) -> tuple[list[ResolveJob], dict[str, set
         group = f"{server}/plugins"
         cleanup_groups[group] = set()
         dest_dir = ARTIFACTS / server / "plugins"
-        for slug in slugs:
+        for entry in slugs:
+            github_spec = github_release_entry(entry)
+            if github_spec is not None:
+                add_job(
+                    server,
+                    "plugins",
+                    entry,
+                    lambda server=server, github_spec=github_spec, dest_dir=dest_dir: github_release_task(
+                        server,
+                        "plugins",
+                        github_spec,
+                        dest_dir,
+                        timeout=args.timeout,
+                        retries=args.retries,
+                    ),
+                )
+                continue
+
+            slug, version_selector = split_modrinth_entry(entry)
             add_job(
                 server,
                 "plugins",
-                slug,
-                lambda server=server, slug=slug, dest_dir=dest_dir: modrinth_task(
+                entry,
+                lambda server=server, slug=slug, version_selector=version_selector, dest_dir=dest_dir: modrinth_task(
                     server,
                     "plugins",
                     slug,
                     dest_dir,
                     ["paper"],
+                    version_selector,
                     timeout=args.timeout,
                     retries=args.retries,
                 ),
@@ -780,6 +972,18 @@ def download_one(task: DownloadTask, *, force: bool, timeout: int, retries: int)
                                 f"{format_bytes(int(speed))}/s {task.server}/{task.name}"
                             )
                             last_progress = now
+
+            if total is not None and bytes_written != total:
+                if tmp.exists():
+                    tmp.unlink()
+                message = f"incomplete download: got {format_bytes(bytes_written)}, expected {format_bytes(total)}"
+                if attempt >= retries:
+                    emit(f"fail  [{task.index:02d}/{task.total:02d}] {task.label}: {message}", stderr=True)
+                    return DownloadResult(task=task, status="failed", bytes_written=bytes_written, message=message)
+                delay = retry_delay(attempt)
+                warn(f"download retry {attempt}/{retries}: {task.label}: {message}; waiting {delay:.0f}s")
+                time.sleep(delay)
+                continue
 
             tmp.replace(task.dest)
             elapsed = time.monotonic() - start

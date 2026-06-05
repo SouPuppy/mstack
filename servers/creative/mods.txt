@@ -5,8 +5,11 @@ fabricproxy-lite
 syncmatica
 servux
 worldedit
+fabricexporter
+spark
 
 # Syncmatica and Servux provide server-side support for the Litematica ecosystem.
 # WorldEdit here is the Fabric build, not the Bukkit/Paper plugin.
 # Do not add plot plugins or WorldGuard to creative.
+# FabricExporter exposes Prometheus metrics; Spark supplies TPS/MSPT metrics.
 # Put mod jars in artifacts/creative/mods/.

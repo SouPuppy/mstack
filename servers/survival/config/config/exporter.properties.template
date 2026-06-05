@@ -1,0 +1,3 @@
+server-port={{FABRIC_EXPORTER_PORT}}
+update-interval=1000
+use-spark=true

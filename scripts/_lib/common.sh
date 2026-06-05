@@ -41,6 +41,10 @@ load_env() {
   : "${MIRROR_RCON_PORT:=25577}"
   : "${CREATIVE_RCON_PORT:=25578}"
   : "${FEATURED_RCON_PORT:=25579}"
+  : "${PROMETHEUS_PORT:=9090}"
+  : "${PROMETHEUS_SCRAPE_INTERVAL:=15s}"
+  : "${FABRIC_EXPORTER_PORT:=25585}"
+  : "${PAPER_EXPORTER_PORT:=9940}"
 }
 
 linux_docker_available() {
@@ -272,10 +276,11 @@ featured_profile_exists() {
 
 ensure_runtime_dirs() {
   local server
-  mkdir -p "$PROJECT_ROOT/runtime/data" "$PROJECT_ROOT/runtime/logs" "$PROJECT_ROOT/runtime/tmp"
+  mkdir -p "$PROJECT_ROOT/runtime/config" "$PROJECT_ROOT/runtime/data" "$PROJECT_ROOT/runtime/logs" "$PROJECT_ROOT/runtime/tmp"
   for server in "${SERVERS[@]}"; do
     mkdir -p "$PROJECT_ROOT/runtime/data/$server"
   done
+  mkdir -p "$PROJECT_ROOT/runtime/data/prometheus"
 }
 
 ensure_backup_dirs() {
@@ -300,6 +305,7 @@ render_template() {
   local velocity_forwarding_secret velocity_online_mode velocity_force_key_authentication
   local rcon_password mc_version server_brand_name server_brand_tagline
   local server_brand_primary server_brand_muted server_brand_max_players server_brand_icon
+  local prometheus_scrape_interval fabric_exporter_port paper_exporter_port
 
   velocity_forwarding_secret="$(sed_replacement "$VELOCITY_FORWARDING_SECRET")"
   velocity_online_mode="$(sed_replacement "$VELOCITY_ONLINE_MODE")"
@@ -312,6 +318,9 @@ render_template() {
   server_brand_muted="$(sed_replacement "$SERVER_BRAND_MUTED")"
   server_brand_max_players="$(sed_replacement "$SERVER_BRAND_MAX_PLAYERS")"
   server_brand_icon="$(sed_replacement "$SERVER_BRAND_ICON")"
+  prometheus_scrape_interval="$(sed_replacement "$PROMETHEUS_SCRAPE_INTERVAL")"
+  fabric_exporter_port="$(sed_replacement "$FABRIC_EXPORTER_PORT")"
+  paper_exporter_port="$(sed_replacement "$PAPER_EXPORTER_PORT")"
 
   sed \
     -e "s|{{VELOCITY_FORWARDING_SECRET}}|$velocity_forwarding_secret|g" \
@@ -325,6 +334,9 @@ render_template() {
     -e "s|{{SERVER_BRAND_ICON}}|$server_brand_icon|g" \
     -e "s|{{RCON_PASSWORD}}|$rcon_password|g" \
     -e "s|{{MC_VERSION}}|$mc_version|g" \
+    -e "s|{{PROMETHEUS_SCRAPE_INTERVAL}}|$prometheus_scrape_interval|g" \
+    -e "s|{{FABRIC_EXPORTER_PORT}}|$fabric_exporter_port|g" \
+    -e "s|{{PAPER_EXPORTER_PORT}}|$paper_exporter_port|g" \
     "$source" | write_file_if_changed "$target"
 }
 
@@ -419,6 +431,12 @@ sync_server_config() {
   if [[ "$server" == "mirror" ]]; then
     copy_config_tree "$PROJECT_ROOT/servers/mirror/config-overrides" "$PROJECT_ROOT/runtime/data/mirror"
   fi
+}
+
+sync_monitoring_config() {
+  load_env
+  ensure_runtime_dirs
+  copy_config_tree "$PROJECT_ROOT/monitoring" "$PROJECT_ROOT/runtime/config"
 }
 
 service_is_running() {

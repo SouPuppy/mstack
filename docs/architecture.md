@@ -14,6 +14,7 @@ The Docker image is intentionally small and local. It only provides Java and a g
 | `mirror` | Fabric | Test mirror restored from survival backups |
 | `creative` | Fabric | Creative building, Syncmatica/Litematica support, Fabric WorldEdit, and void overworld/nether/end |
 | `featured` | Paper/Folia | Rotating limited-time gameplay slot |
+| `prometheus` | Prometheus | Local-only metrics collection for the Minecraft services |
 
 ## Boundaries
 
@@ -28,6 +29,7 @@ featured:25565
 ```
 
 Backend servers do not expose public ports. They only join the internal Docker network.
+Prometheus is also local-only on the host and scrapes backend exporters over the internal Docker network.
 
 Each server has its own config source:
 

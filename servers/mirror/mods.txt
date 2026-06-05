@@ -10,8 +10,11 @@ syncmatica
 servux
 creeper-no-break-blocks
 worldedit
+fabricexporter
+spark
 
 # Mirror is restored from survival backups but has Fabric WorldEdit available
 # for players who are explicitly placed in creative mode.
 # Survival itself must not install WorldEdit.
+# FabricExporter exposes Prometheus metrics; Spark supplies TPS/MSPT metrics.
 # Put mod jars in artifacts/mirror/mods/.

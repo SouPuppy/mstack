@@ -7,9 +7,12 @@ fabricproxy-lite
 syncmatica
 servux
 creeper-no-break-blocks
+fabricexporter
+spark
 
 # Client-side schematics are expected to use the Litematica ecosystem.
 # Server-side support should stay limited to sharing/syncing and technical utility.
 # Creeper no Break Blocks prevents creepers from destroying blocks while
 # keeping entity damage and TNT block damage enabled.
+# FabricExporter exposes Prometheus metrics; Spark supplies TPS/MSPT metrics.
 # Put mod jars in artifacts/survival/mods/.

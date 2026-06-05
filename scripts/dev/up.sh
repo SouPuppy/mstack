@@ -12,5 +12,6 @@ ensure_runtime_dirs
 for server in "${CORE_SERVERS[@]}"; do
   sync_server_config "$server"
 done
+sync_monitoring_config
 
-compose up -d --build "${CORE_SERVERS[@]}"
+compose up -d --build "${CORE_SERVERS[@]}" prometheus

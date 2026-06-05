@@ -1,6 +1,7 @@
 .env
 
 runtime/data/
+runtime/config/
 runtime/logs/
 runtime/tmp/
 runtime/featured-profile
