@@ -16,4 +16,6 @@ allow-flight=true
 motd=Lobby
 view-distance=8
 simulation-distance=4
+rate-limit=0
+max-tick-time=180000
 white-list=false

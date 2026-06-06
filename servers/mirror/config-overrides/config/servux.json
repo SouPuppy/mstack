@@ -1,0 +1,70 @@
+{
+  "DataProviderToggles": {
+    "hud_data": true,
+    "litematic_data": true,
+    "structure_bounding_boxes": true,
+    "servux_main": true,
+    "tweaks_data": true,
+    "entity_data": true,
+    "debug_data": false
+  },
+  "hud_data": {
+    "permission_level": 0,
+    "update_interval": 40,
+    "share_weather_status": false,
+    "weather_permission_level": 0,
+    "share_seed": true,
+    "seed_permission_level": 0,
+    "loggers_enabled": false,
+    "loggers_enable_list": [
+      "tps",
+      "mob_caps"
+    ],
+    "logger_permission_level": 0
+  },
+  "litematic_data": {
+    "permission_level": 0,
+    "permission_level_paste": 0,
+    "fix_rail_rotations": true,
+    "fix_stairs_mirror": true,
+    "fix_chest_mirror": true
+  },
+  "structure_bounding_boxes": {
+    "permission_level": 0,
+    "structures_blacklist_enabled": false,
+    "structures_whitelist_enabled": false,
+    "structures_blacklist": [
+      "minecraft:buried_treasure"
+    ],
+    "structures_whitelist": [],
+    "update_interval": 40,
+    "timeout": 600
+  },
+  "servux_main": {
+    "permission_level": 0,
+    "permission_level_admin": 3,
+    "permission_level_easy_place": 0,
+    "default_language": "en_us",
+    "debug_log": false
+  },
+  "tweaks_data": {
+    "permission_level": 0,
+    "update_interval": 120,
+    "stackable_shulkers": false,
+    "stackable_shulkers_count": 64,
+    "stackable_shulkers_fix": true
+  },
+  "entity_data": {
+    "permission_level": 0,
+    "nbt_query_override": false,
+    "nbt_query_permission_level": 2,
+    "fix_allay_gathering": true,
+    "nbt_allow_player_inventory": true,
+    "nbt_allow_player_ender_items": true,
+    "player_inventory_permission_level": 2,
+    "player_ender_items_permission_level": 2
+  },
+  "debug_data": {
+    "permission_level": 2
+  }
+}

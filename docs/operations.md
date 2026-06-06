@@ -168,6 +168,21 @@ the host. Avoid publishing BlueMap directly unless the intended audience and
 firewall rules are clear. The first render can use noticeable CPU and disk I/O;
 the default config keeps BlueMap rendering conservative.
 
+## Large Schematic Builds
+
+Lobby and creative are tuned for trusted schematic/Litematica building:
+
+- Velocity read timeout is longer than default so a slow backend tick is less
+  likely to disconnect the player immediately.
+- Lobby Paper packet limiting drops excess build packets instead of kicking the
+  player, with a higher packet-rate ceiling for bursty schematic placement.
+- Lobby and creative keep the watchdog enabled but allow a longer single tick
+  before forcing a restart.
+
+For very large structures, prefer server-side WorldEdit on creative instead of
+client-side per-block placement. Client-side paste still sends many individual
+block placement packets and can stall the server if the paste rate is too high.
+
 ## Optional Services
 
 Start the survival mirror:

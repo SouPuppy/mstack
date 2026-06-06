@@ -3,3 +3,20 @@ proxies:
     enabled: true
     online-mode: {{VELOCITY_ONLINE_MODE}}
     secret: "{{VELOCITY_FORWARDING_SECRET}}"
+packet-limiter:
+  all-packets:
+    action: DROP
+    interval: 7.0
+    max-packet-rate: 2000.0
+  kick-message: <red><lang:disconnect.exceeded_packet_rate>
+  overrides:
+    ServerboundPlaceRecipePacket:
+      action: DROP
+      interval: 4.0
+      max-packet-rate: 5.0
+spam-limiter:
+  incoming-packet-threshold: 1200
+  recipe-spam-increment: 1
+  recipe-spam-limit: 20
+  tab-spam-increment: 1
+  tab-spam-limit: 500

@@ -16,4 +16,6 @@ allow-flight=true
 motd=Creative
 view-distance=10
 simulation-distance=6
+rate-limit=0
+max-tick-time=180000
 white-list=false
