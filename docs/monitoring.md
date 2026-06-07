@@ -1,16 +1,13 @@
 # Monitoring
 
-This stack collects Minecraft metrics with in-server exporters and Prometheus.
-Grafana is intentionally not part of this project; point the existing Grafana
-at this Prometheus instance.
+This stack collects Minecraft metrics with in-server exporters, Prometheus,
+and a local Grafana instance.
 
 ## Services
 
-Prometheus runs as the `prometheus` Compose service and is bound to localhost:
-
-```text
-127.0.0.1:${PROMETHEUS_PORT:-9090} -> prometheus:9090
-```
+Prometheus runs as the `prometheus` Compose service and is only reachable on
+the internal `mcnet` Docker network. It is not published to the host, which
+avoids any `9090` conflicts on the machine.
 
 Velocity remains the only public service port. The Minecraft exporter ports are
 not published to the host; Prometheus reaches them over the internal `mcnet`
@@ -20,6 +17,13 @@ Node Exporter runs as the `node-exporter` Compose service on the same internal
 network. It is not published to the host; Prometheus scrapes it at
 `node-exporter:9100` with `job="node"` to collect host CPU, load, memory,
 disk I/O, and network metrics for Grafana.
+
+Grafana runs as the `grafana` Compose service and is bound to all host
+interfaces:
+
+```text
+0.0.0.0:${GRAFANA_PORT:-3210} -> grafana:3000
+```
 
 The default container user is `PROMETHEUS_USER=0:0` so the official Prometheus
 image can write to the bind-mounted `runtime/data/prometheus` directory without
@@ -61,23 +65,26 @@ Start the core services and Prometheus:
 ./scripts/dev/up.sh
 ```
 
-Or start Prometheus directly after syncing:
+Or start the monitoring services directly after syncing:
 
 ```bash
-docker compose --env-file .env -f compose.yml up -d prometheus
+docker compose --env-file .env -f compose.yml up -d prometheus grafana node-exporter
 ```
 
 ## Grafana
 
-Add a Prometheus data source in your existing Grafana:
+Grafana is provisioned from this project and reads its data source from the
+local Prometheus service:
 
 ```text
-http://127.0.0.1:9090
+http://prometheus:9090
 ```
 
-If Grafana runs in another Docker network, connect that container/network to
-this host-local Prometheus endpoint or proxy it explicitly from your Grafana
-stack. Do not expose Minecraft exporter ports publicly.
+Open Grafana at:
+
+```text
+http://<host-ip>:3210
+```
 
 The Minecraft Grafana dashboard source lives in this project:
 
@@ -85,11 +92,16 @@ The Minecraft Grafana dashboard source lives in this project:
 monitoring/grafana/dashboards/minecraft-overview.json
 ```
 
-Sync it to the local Grafana stack and reload dashboard provisioning:
+It is copied into `runtime/config/grafana/dashboards/` by
+`./scripts/tools/sync.sh monitoring` and provisioned automatically by Grafana
+on startup.
 
-```bash
-./scripts/tools/sync-grafana-dashboard.sh
-```
+The dashboard datasource UID is `minecraft-prometheus`, which matches the
+provisioned Prometheus datasource in this repo.
+
+`./scripts/tools/sync-grafana-dashboard.sh` remains only as a compatibility
+helper for manual dashboard reloads; it is not needed for the normal sync
+flow.
 
 ## Verify
 

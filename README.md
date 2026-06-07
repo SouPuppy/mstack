@@ -52,6 +52,7 @@ Velocity
     featured/
 
   runtime/
+    config/
     data/
     logs/
     tmp/
@@ -181,18 +182,19 @@ velocity
 lobby
 survival
 creative
+mirror
 prometheus
+grafana
 ```
 
-Optional servers are started separately:
+Featured is still started separately:
 
 ```bash
-docker compose --profile test up -d mirror
 docker compose --profile featured up -d featured
 ```
 
-Prometheus is local-only on `127.0.0.1:9090` by default. Use it as the
-Prometheus data source from your existing Grafana. See `docs/monitoring.md`.
+Prometheus is internal-only and Grafana is reachable on `:3210` from the host
+network. See `docs/monitoring.md`.
 
 ## Navigation
 

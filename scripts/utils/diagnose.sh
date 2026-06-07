@@ -458,8 +458,14 @@ check_monitoring() {
   local server
 
   [[ -f "$PROJECT_ROOT/monitoring/prometheus/prometheus.yml.template" ]] || missing+=("monitoring/prometheus/prometheus.yml.template")
+  [[ -f "$PROJECT_ROOT/monitoring/grafana/provisioning/datasources/prometheus.yml" ]] || missing+=("monitoring/grafana/provisioning/datasources/prometheus.yml")
+  [[ -f "$PROJECT_ROOT/monitoring/grafana/provisioning/dashboards/dashboards.yml" ]] || missing+=("monitoring/grafana/provisioning/dashboards/dashboards.yml")
   [[ -f "$PROJECT_ROOT/runtime/config/prometheus/prometheus.yml" ]] || unsynced+=("runtime/config/prometheus/prometheus.yml")
+  [[ -f "$PROJECT_ROOT/runtime/config/grafana/provisioning/datasources/prometheus.yml" ]] || unsynced+=("runtime/config/grafana/provisioning/datasources/prometheus.yml")
+  [[ -f "$PROJECT_ROOT/runtime/config/grafana/provisioning/dashboards/dashboards.yml" ]] || unsynced+=("runtime/config/grafana/provisioning/dashboards/dashboards.yml")
+  [[ -f "$PROJECT_ROOT/runtime/config/grafana/dashboards/minecraft-overview.json" ]] || unsynced+=("runtime/config/grafana/dashboards/minecraft-overview.json")
   [[ -d "$PROJECT_ROOT/runtime/data/prometheus" ]] || unsynced+=("runtime/data/prometheus")
+  [[ -d "$PROJECT_ROOT/runtime/data/grafana" ]] || unsynced+=("runtime/data/grafana")
 
   for server in survival mirror creative; do
     project_file_has_entry "$PROJECT_ROOT/servers/$server/mods.txt" "fabricexporter" || missing+=("$server fabricexporter")
@@ -476,13 +482,16 @@ check_monitoring() {
     if ! grep -Fxq "prometheus" <<< "$services"; then
       missing+=("compose prometheus service")
     fi
+    if ! grep -Fxq "grafana" <<< "$services"; then
+      missing+=("compose grafana service")
+    fi
     if ! grep -Fxq "node-exporter" <<< "$services"; then
       missing+=("compose node-exporter service")
     fi
   fi
 
   if [[ "${#missing[@]}" -eq 0 ]]; then
-    ok "Monitor" "Prometheus, node exporter, and Minecraft exporter dependencies are declared"
+    ok "Monitor" "Grafana, Prometheus, node exporter, and Minecraft exporter dependencies are declared"
   else
     bad "Monitor" "missing: $(join_items "${missing[@]}")"
   fi
@@ -515,10 +524,10 @@ check_compose() {
     '
   )"
 
-  if [[ "$public_count" -eq 1 ]]; then
-    ok "Compose" "config renders; only Velocity is public"
+  if [[ "$public_count" -eq 2 ]]; then
+    ok "Compose" "config renders; Velocity and Grafana are public"
   else
-    bad "Compose" "expected 1 non-local public port, found $public_count"
+    bad "Compose" "expected 2 non-local public ports, found $public_count"
   fi
 }
 

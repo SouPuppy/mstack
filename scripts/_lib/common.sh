@@ -281,6 +281,7 @@ ensure_runtime_dirs() {
     mkdir -p "$PROJECT_ROOT/runtime/data/$server"
   done
   mkdir -p "$PROJECT_ROOT/runtime/data/prometheus"
+  mkdir -p "$PROJECT_ROOT/runtime/data/grafana"
 }
 
 ensure_backup_dirs() {
@@ -413,6 +414,7 @@ copy_artifact_tree() {
 sync_server_config() {
   local server="$1"
   local source_server="$server"
+  local source_artifact_server="$server"
   is_known_server "$server" || die "unknown server: $server"
 
   load_env
@@ -425,8 +427,12 @@ sync_server_config() {
     fi
   fi
 
+  if [[ "$server" == "mirror" ]]; then
+    source_artifact_server="survival"
+  fi
+
   copy_config_tree "$PROJECT_ROOT/servers/$source_server/config" "$PROJECT_ROOT/runtime/data/$server"
-  copy_artifact_tree "$PROJECT_ROOT/artifacts/$source_server" "$PROJECT_ROOT/runtime/data/$server"
+  copy_artifact_tree "$PROJECT_ROOT/artifacts/$source_artifact_server" "$PROJECT_ROOT/runtime/data/$server"
 
   if [[ "$server" == "mirror" ]]; then
     copy_config_tree "$PROJECT_ROOT/servers/mirror/config-overrides" "$PROJECT_ROOT/runtime/data/mirror"

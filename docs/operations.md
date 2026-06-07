@@ -135,7 +135,16 @@ velocity
 lobby
 survival
 creative
+mirror
 ```
+
+Mirror can also be refreshed on demand from the latest survival backup:
+
+```bash
+./scripts/tools/mirror.sh
+```
+
+To run it daily, schedule that command with cron or your scheduler of choice.
 
 ## Survival BlueMap
 
@@ -143,10 +152,10 @@ The survival server runs BlueMap as a server-side Fabric mod. It renders a
 shared browser map from the server world; players do not need a client map mod
 to view it.
 
-BlueMap is exposed on localhost only by default:
+BlueMap is exposed on the configured host port:
 
 ```text
-127.0.0.1:${SURVIVAL_BLUEMAP_PORT:-8100} -> survival:8100
+${SURVIVAL_BLUEMAP_PORT:-8100} -> survival:8100
 ```
 
 After fetching and syncing artifacts, start or restart the survival service:
@@ -160,13 +169,36 @@ docker compose --env-file .env -f compose.yml up -d survival
 Open the local map:
 
 ```text
-http://127.0.0.1:8100/
+http://127.0.0.1:${SURVIVAL_BLUEMAP_PORT:-8100}/
 ```
 
-Use a reverse proxy or tunnel if the map should be reachable by players outside
-the host. Avoid publishing BlueMap directly unless the intended audience and
-firewall rules are clear. The first render can use noticeable CPU and disk I/O;
-the default config keeps BlueMap rendering conservative.
+If the port is reachable outside the host, make sure firewall rules match the
+intended audience. The first render can use noticeable CPU and disk I/O; the
+default config keeps BlueMap rendering conservative.
+
+## Survival Distant Horizons
+
+The survival server can provide Distant Horizons LOD data to players who choose
+to install the `Distant Horizons` client mod. Clients without the mod should
+still be able to connect normally.
+
+Fetch, sync, and restart survival after updating the mod list:
+
+```bash
+./scripts/tools/fetch.sh --plan-only
+./scripts/tools/fetch.sh
+./scripts/tools/sync.sh survival
+docker compose --env-file .env -f compose.yml up -d survival
+```
+
+After the first restart, let the server generate default config under
+`runtime/data/survival/config/` before making any manual tuning changes.
+
+To reduce empty far-distance terrain for first-time exploration, use the
+Fabric/Quilt Chunk Pregenerator mod on demand during a low-traffic window. A
+safe first pass is the overworld around spawn with a modest radius such as
+`3000` blocks. Run the pregenerator through the server console or the existing
+RCON flow, then monitor MSPT, CPU, and disk usage while it runs.
 
 ## Large Schematic Builds
 
@@ -186,10 +218,6 @@ block placement packets and can stall the server if the paste rate is too high.
 ## Optional Services
 
 Start the survival mirror:
-
-```bash
-docker compose --profile test up -d mirror
-```
 
 Start the featured slot:
 

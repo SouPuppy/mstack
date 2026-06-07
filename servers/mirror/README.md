@@ -11,14 +11,11 @@ Use it for:
 
 It should not be treated as a second permanent survival server.
 
-`mirror` has its own `mods.txt`. It stays aligned with the survival Fabric mod
-set, including Syncmatica and Servux, and adds Fabric WorldEdit for
-test/creative-mode editing.
+`mirror` reuses the survival Fabric mod and plugin set directly. Keep the
+survival artifacts current if you want mirror to match production behavior.
 
-WorldEdit is configured with `use-in-creative=true`. `mirror` remains a
-survival-mode backend by default, so WorldEdit is only available to players who
-have been explicitly placed in creative mode. Survival itself must not install
-WorldEdit.
+`mirror` now runs in creative mode by default. Operator status still needs an
+explicit ops list or a manual `op` command.
 
 Place the Fabric server launcher jar at:
 
@@ -26,8 +23,6 @@ Place the Fabric server launcher jar at:
 artifacts/mirror/server.jar
 ```
 
-Place Fabric mod jars at:
+Mirror uses the survival artifacts directly. Keep the survival artifacts current
+if you want mirror to match production behavior.
 
-```text
-artifacts/mirror/mods/
-```

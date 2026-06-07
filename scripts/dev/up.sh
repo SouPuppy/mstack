@@ -12,6 +12,7 @@ ensure_runtime_dirs
 for server in "${CORE_SERVERS[@]}"; do
   sync_server_config "$server"
 done
+sync_server_config mirror
 sync_monitoring_config
 
-compose up -d --build "${CORE_SERVERS[@]}" prometheus node-exporter
+compose up -d --build "${CORE_SERVERS[@]}" mirror prometheus grafana node-exporter

@@ -8,10 +8,19 @@ Runtime:
 - Carpet
 - Carpet Extra
 - Creeper no Break Blocks
+- Distant Horizons server-side support for optional client LOD
+- Fabric/Quilt Chunk Pregenerator for on-demand terrain warmup
 - Syncmatica and Servux for Litematica ecosystem support
 - Velocity forwarding through FabricProxy-Lite
 
 Do not install Bukkit or Paper plugins here.
+
+Client policy:
+
+- Players without the Distant Horizons client mod should still be able to join
+  normally.
+- Players with the Distant Horizons client mod can receive server-supported
+  distant LOD terrain after the server is configured and pregenerated.
 
 Gameplay policy:
 

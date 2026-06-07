@@ -10,6 +10,8 @@ creeper-no-break-blocks
 fabricexporter
 spark
 bluemap
+distanthorizons
+fabricquilt-chunk-pregenerator
 
 # Client-side schematics are expected to use the Litematica ecosystem.
 # Server-side support should stay limited to sharing/syncing and technical utility.
@@ -17,4 +19,8 @@ bluemap
 # keeping entity damage and TNT block damage enabled.
 # FabricExporter exposes Prometheus metrics; Spark supplies TPS/MSPT metrics.
 # BlueMap serves the shared survival web map from the server.
+# Distant Horizons is optional for clients; the server can provide LOD support
+# to players who install the client mod without requiring it for everyone.
+# Fabric/Quilt Chunk Pregenerator is used on-demand to warm nearby terrain for
+# smoother first-time LOD generation.
 # Put mod jars in artifacts/survival/mods/.

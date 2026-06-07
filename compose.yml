@@ -52,7 +52,7 @@ services:
     container_name: mc-survival
     ports:
       - "127.0.0.1:${SURVIVAL_RCON_PORT:-25576}:25575"
-      - "127.0.0.1:${SURVIVAL_BLUEMAP_PORT:-8100}:8100"
+      - "${SURVIVAL_BLUEMAP_PORT:-8100}:8100"
     environment:
       TZ: "${TZ:-Asia/Shanghai}"
       SERVER_JAR: server.jar
@@ -121,8 +121,6 @@ services:
     user: "${PROMETHEUS_USER:-0:0}"
     networks:
       - mcnet
-    ports:
-      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
@@ -132,6 +130,26 @@ services:
     volumes:
       - ./runtime/config/prometheus:/etc/prometheus:ro
       - ./runtime/data/prometheus:/prometheus
+
+  grafana:
+    image: "${GRAFANA_IMAGE:-grafana/grafana-enterprise:latest}"
+    container_name: mc-grafana
+    restart: unless-stopped
+    user: "${GRAFANA_USER:-0:0}"
+    depends_on:
+      - prometheus
+    networks:
+      - mcnet
+    ports:
+      - "0.0.0.0:${GRAFANA_PORT:-3210}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-admin}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./runtime/config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./runtime/config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./runtime/data/grafana:/var/lib/grafana
 
   node-exporter:
     image: "${NODE_EXPORTER_IMAGE:-prom/node-exporter:latest}"
